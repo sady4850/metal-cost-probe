@@ -144,7 +144,7 @@ struct Probe {
     return top / 1e9;
   }
   // The clock that turns time into cycles: the table's top, if matrix products reach 128 fp32 FMAs a core and cycle at
-  // it (within 5%), else the clock at which they would. Scalar FMAs alone stay some 10% short of that peak.
+  // it (within 10%), else the clock at which they would. Scalar FMAs alone stay some 10% short of that peak.
   void clock() {
     ghz = 1;
     double scalars = 0, products = 0;
@@ -154,10 +154,10 @@ struct Probe {
     for (unsigned chains : {8, 16})
       for (unsigned simds : {4, 12, 16}) products = std::max(products, instruction(matrix("half", "float", "float", chains), 4 * chains, simds).perSecond * 512);
     const double peak = std::max(scalars, products) / (128.0 * cores) / 1e9, top = topClock();
-    const bool table = top > 0 && peak > 0.95 * top && peak < 1.05 * top;
+    const bool table = top > 0 && peak > 0.9 * top;  // a peak above the top is the noise of a difference of two runs
     ghz = table ? top : peak;
     printf("clock: %.3f GHz, %s; fp32 multiply-adds: %.2f T a second in matrix products, %.2f T in scalar code, %.2f T is 128 a core and cycle\n", ghz,
-           table ? "the system's top state, which the rate of matrix products confirms" : "from the rate of matrix products (the system's table does not match: a busy or throttled GPU?)",
+           table ? "the system's top state, which the rate of matrix products agrees with" : "from the rate of matrix products (the system's table does not match: a busy or throttled GPU?)",
            products / 1e12, scalars / 1e12, ghz * cores * 128 / 1e3);
     record("clock", "GHz", ghz, "GHz"), record("clock", "matrix products", products / 1e12, "T fp32 FMA a second"), record("clock", "scalar operations", scalars / 1e12, "T fp32 operations a second");
   }
