@@ -125,16 +125,45 @@ struct Probe {
   id<MTLComputePipelineState> scalar(NSString *type, NSString *op, unsigned chains) {
     return pipeline(@"op", @{@"T" : type, @"OPERATION" : op, @"CHAINS" : @(chains).stringValue});
   }
-  // The clock at which the GPU reaches 128 fp32 FMAs a core and cycle.
+  // The GPU's highest clock in the system's table of its states (frequency and voltage pairs), or 0.
+  static double topClock() {
+    io_iterator_t it = 0;
+    double top = 0;
+    if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceNameMatching("pmgr"), &it) == KERN_SUCCESS) {
+      while (io_object_t o = IOIteratorNext(it)) {
+        NSData *d = CFBridgingRelease(IORegistryEntryCreateCFProperty(o, CFSTR("voltage-states9"), nullptr, 0));
+        for (size_t i = 0; i + 8 <= d.length; i += 8) {
+          uint32_t f;
+          memcpy(&f, (const char *)d.bytes + i, 4);
+          top = std::max(top, f < 10000000 ? f * 1e3 : double(f));  // newer chips count in kHz
+        }
+        IOObjectRelease(o);
+      }
+      IOObjectRelease(it);
+    }
+    return top / 1e9;
+  }
+  // The clock that turns time into cycles: the table's top, if matrix products reach 128 fp32 FMAs a core and cycle at
+  // it (within 5%), else the clock at which they would. Scalar FMAs alone stay some 10% short of that peak.
   void clock() {
     ghz = 1;
-    double rate = 0;
+    double scalars = 0, products = 0;
     for (NSString *operation in @[ @"fma(x, x, y)", @"(x + y)" ])
       for (unsigned chains : {2, 4})
-        for (unsigned simds : {24, 48, 88}) rate = std::max(rate, instruction(scalar(@"float", operation, chains), 16 * chains, simds).perSecond * 32);
-    ghz = rate / (128.0 * cores) / 1e9;
-    printf("clock: %.3f GHz, if a core's peak is 128 fp32 operations a cycle (%.2f T a second measured)\n", ghz, rate / 1e12);
-    record("clock", "GHz at 128 operations a core and cycle", ghz, "GHz");
+        for (unsigned simds : {24, 48, 88}) scalars = std::max(scalars, instruction(scalar(@"float", operation, chains), 16 * chains, simds).perSecond * 32);
+    for (unsigned chains : {8, 16})
+      for (unsigned simds : {4, 12, 16}) products = std::max(products, instruction(matrix("half", "float", "float", chains), 4 * chains, simds).perSecond * 512);
+    const double peak = std::max(scalars, products) / (128.0 * cores) / 1e9, top = topClock();
+    const bool table = top > 0 && peak > 0.95 * top && peak < 1.05 * top;
+    ghz = table ? top : peak;
+    printf("clock: %.3f GHz, %s; fp32 multiply-adds: %.2f T a second in matrix products, %.2f T in scalar code, %.2f T is 128 a core and cycle\n", ghz,
+           table ? "the system's top state, which the rate of matrix products confirms" : "from the rate of matrix products (the system's table does not match: a busy or throttled GPU?)",
+           products / 1e12, scalars / 1e12, ghz * cores * 128 / 1e3);
+    record("clock", "GHz", ghz, "GHz"), record("clock", "matrix products", products / 1e12, "T fp32 FMA a second"), record("clock", "scalar operations", scalars / 1e12, "T fp32 operations a second");
+  }
+  id<MTLComputePipelineState> matrix(const char *a, const char *b, const char *c, unsigned chains) {
+    return pipeline(@"op", @{@"MATRIX" : @"1", @"CHAINS" : @(chains).stringValue, @"TE" : @(c),
+      @"TA" : [NSString stringWithFormat:@"simdgroup_%s8x8", a], @"TB" : [NSString stringWithFormat:@"simdgroup_%s8x8", b], @"TC" : [NSString stringWithFormat:@"simdgroup_%s8x8", c]});
   }
 
   void matrices() {
@@ -143,8 +172,7 @@ struct Probe {
     struct { const char *a, *b, *c; } types[] = {{"half", "float", "float"}, {"half", "half", "float"}, {"float", "float", "float"}, {"half", "half", "half"}};
     for (auto &t : types)
       for (unsigned chains : {1, 2, 4, 8, 16}) {
-        id<MTLComputePipelineState> p = pipeline(@"op", @{@"MATRIX" : @"1", @"CHAINS" : @(chains).stringValue,
-          @"TA" : [NSString stringWithFormat:@"simdgroup_%s8x8", t.a], @"TB" : [NSString stringWithFormat:@"simdgroup_%s8x8", t.b], @"TC" : [NSString stringWithFormat:@"simdgroup_%s8x8", t.c], @"TE" : @(t.c)});
+        id<MTLComputePipelineState> p = matrix(t.a, t.b, t.c, chains);
         const std::string name = std::string(t.a) + ", " + t.b + ", " + t.c;
         printf("%-18s %8u", name.c_str(), chains);
         double one = 0;
@@ -202,7 +230,7 @@ struct Probe {
         record("threadgroup memory", std::string(write ? "write" : "read") + " threadgroups " + std::to_string(groupsACore), perCycle, "bytes a core cycle");
       }
     }
-    for (unsigned work : {0, 8, 32, 128}) {
+    for (unsigned work : {0, 8, 32}) {
       double with[3];
       unsigned i = 0;
       printf("  a threadgroup barrier after %3u dependent FMAs adds, core cycles a threadgroup and step, with 1, 2, 4 threadgroups a core:", work);
@@ -351,30 +379,30 @@ struct Probe {
   }
 
   void mix() {
-    printf("Two passes at once (a concurrent encoder): threadgroups of 128 resident a core, the most at one time\n");
+    printf("Two passes at once (a concurrent encoder): threadgroups of 128 resident a core, the most at one time while both run\n");
     printf("%22s %10s %10s %10s %10s %10s\n", "live floats, A and B", "A alone", "B alone", "A", "B", "together");
     for (auto [a, b] : std::vector<std::pair<unsigned, unsigned>>{{80, 80}, {80, 48}, {104, 104}, {104, 48}}) {
       id<MTLComputePipelineState> p[2] = {passPipeline(a, 0), passPipeline(b, 1)};
       const unsigned groups = cores * 64;
       auto run = [&](bool first, bool second) {
-        std::vector<double> m[3];
+        std::vector<double> m[5];
         for (unsigned k = 0; k < reps; ++k) {
           memset(counters.contents, 0, 64);
           once([&](id<MTLComputeCommandEncoder> e) {
             if (first) encodePass(e, p[0], groups, 60000 / a);
             if (second) encodePass(e, p[1], groups, 60000 / b);
           }, true);
-          for (unsigned i = 0; i < 3; ++i) m[i].push_back(double(((uint32_t *)counters.contents)[4 + i]) / cores);
+          for (unsigned i = 0; i < 5; ++i) m[i].push_back(double(((uint32_t *)counters.contents)[(unsigned[]){4, 5, 8, 9, 10}[i]]) / cores);
         }
         for (auto &v : m) std::sort(v.begin(), v.end());
-        return std::vector<double>{m[0][reps / 2], m[1][reps / 2], m[2][reps / 2]};
+        return std::vector<double>{m[0][reps / 2], m[1][reps / 2], m[2][reps / 2], m[3][reps / 2], m[4][reps / 2]};
       };
       const auto one = run(true, false), two = run(false, true), both = run(true, true);
-      printf("%16u, %4u %10.2f %10.2f %10.2f %10.2f %10.2f\n", a, b, one[0], two[1], both[0], both[1], both[2]);
+      printf("%16u, %4u %10.2f %10.2f %10.2f %10.2f %10.2f\n", a, b, one[0], two[1], both[2], both[3], both[4]);
       const std::string name = std::to_string(a) + " and " + std::to_string(b);
       record("mix", name + ": A alone", one[0], "threadgroups a core"), record("mix", name + ": B alone", two[1], "threadgroups a core");
-      record("mix", name + ": A", both[0], "threadgroups a core"), record("mix", name + ": B", both[1], "threadgroups a core");
-      record("mix", name + ": together", both[2], "threadgroups a core");
+      record("mix", name + ": A", both[2], "threadgroups a core"), record("mix", name + ": B", both[3], "threadgroups a core");
+      record("mix", name + ": together", both[4], "threadgroups a core");
     }
   }
 
@@ -382,7 +410,7 @@ struct Probe {
     need(size_t(256) << 20);
     printf("A pass bound by memory beside one bound by arithmetic: milliseconds\n");
     id<MTLComputePipelineState> stream = pipeline(@"stream", @{@"STREAM" : @"0", @"WORD" : @"uint4"});
-    id<MTLComputePipelineState> product = pipeline(@"op", @{@"MATRIX" : @"1", @"CHAINS" : @"8", @"TA" : @"simdgroup_half8x8", @"TB" : @"simdgroup_float8x8", @"TC" : @"simdgroup_float8x8", @"TE" : @"float"});
+    id<MTLComputePipelineState> product = matrix("half", "float", "float", 8);
     const unsigned simds = cores * 64;
     const Walk w{uint32_t((size_t(256) << 20) / 4096 / simds), (256u << 16) - 1, (256u << 16) / simds};
     auto memory = [&](id<MTLComputeCommandEncoder> e) {
@@ -399,9 +427,15 @@ struct Probe {
       [e setBytes:&n length:4 atIndex:1];
       go(e, cores * 64, 32);
     };
-    const double m = best(memory, true) * 1e3, a = best(arithmetic, true) * 1e3;
-    const double serial = best([&](id<MTLComputeCommandEncoder> e) { memory(e); arithmetic(e); }) * 1e3;
-    const double together = best([&](id<MTLComputeCommandEncoder> e) { memory(e); arithmetic(e); }, true) * 1e3;
+    // The four cases take turns, so that a change of the GPU's state meets them all; the median of the rounds.
+    std::vector<double> v[4];
+    for (unsigned k = 0; k < 4 * reps + 1; ++k) {
+      const double t[4] = {once(memory, true), once(arithmetic, true), once([&](id<MTLComputeCommandEncoder> e) { memory(e); arithmetic(e); }),
+                           once([&](id<MTLComputeCommandEncoder> e) { memory(e); arithmetic(e); }, true)};
+      for (unsigned i = 0; k && i < 4; ++i) v[i].push_back(t[i] * 1e3);
+    }
+    for (auto &x : v) std::sort(x.begin(), x.end());
+    const double m = v[0][2 * reps], a = v[1][2 * reps], serial = v[2][2 * reps], together = v[3][2 * reps];
     printf("  memory alone %.2f, arithmetic alone %.2f, one after the other %.2f, at once %.2f (%.2f of the sum; %.2f would be the longer alone)\n",
            m, a, serial, together, together / (m + a), std::max(m, a) / (m + a));
     record("overlap", "memory alone", m, "ms"), record("overlap", "arithmetic alone", a, "ms");

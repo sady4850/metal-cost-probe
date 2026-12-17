@@ -95,7 +95,8 @@ kernel void barriers(device float *out [[buffer(0)]], constant uint &steps [[buf
 
 #ifdef PASS
 // LIVE floats live over a loop; counts its threadgroups in c[PASS], both passes' together in c[2] and the most in
-// c[4 + ...]: 4 own, 5 the other's, 6 both. PASS picks the counter, so that two pipelines count apart.
+// c[4 + PASS] own, c[6] both;
+// c[8 + PASS] and c[10] are the same, counted only while the other pass has threadgroups too. PASS picks the counter, so that two pipelines count apart.
 kernel void pass(device float *out [[buffer(0)]], constant uint &steps [[buffer(1)]], device atomic_uint *c [[buffer(2)]],
                  uint t [[thread_position_in_threadgroup]]) {
   float v[LIVE];
@@ -106,6 +107,10 @@ kernel void pass(device float *out [[buffer(0)]], constant uint &steps [[buffer(
     const uint both = atomic_fetch_add_explicit(c + 2, 1, memory_order_relaxed) + 1;
     atomic_fetch_max_explicit(c + 4 + PASS, own, memory_order_relaxed);
     atomic_fetch_max_explicit(c + 6, both, memory_order_relaxed);
+    if (atomic_load_explicit(c + 1 - PASS, memory_order_relaxed) != 0) {
+      atomic_fetch_max_explicit(c + 8 + PASS, own, memory_order_relaxed);
+      atomic_fetch_max_explicit(c + 10, both, memory_order_relaxed);
+    }
   }
   for (uint s = 0; s < steps; ++s) { FULL for (uint i = 0; i < LIVE; ++i) v[i] = fma(v[i], 0.999f, v[(i + 1) % LIVE]); }
   float sum = 0;
