@@ -1,0 +1,65 @@
+clock: nominal 1.296 GHz (the top of the system's table of GPU states); matrix products: 1.72 T fp32 multiply-adds a second
+at a measured 0.884 GHz (97% of the time below the top state): 95% of 128 a core and cycle at the measured clock
+
+Dispatches in one serial encoder, one threadgroup a core each: GPU us a dispatch (slope over the count)
+  empty kernel, same pipeline                           2.06~
+  empty kernel, two pipelines in turn                   1.66~
+  a kernel that reads and writes, same buffers          2.34 
+  a kernel that reads and writes, buffers in turn       2.36~
+CPU time to encode a dispatch, and wall time a dispatch from commit to completion (1024 dispatches a command buffer):
+  serial encoder                                     encode  0.17  us, commit to completion  2.64  us
+  concurrent encoder, a buffer barrier each          encode  0.37  us, commit to completion  3.16  us
+Starting a threadgroup of an empty kernel on its core (many threadgroups, one dispatch): ns a threadgroup
+    32 threads:   17.8  ns a threadgroup and core
+   128 threads:   17.8  ns a threadgroup and core
+   256 threads:   27.0  ns a threadgroup and core
+   512 threads:   51.7  ns a threadgroup and core
+  1024 threads:  101.1  ns a threadgroup and core
+(clock during these measurements: 0.858-1.296 GHz; cycles are at the measured clock)
+
+Tails: 24 dispatches of a kernel of which a core holds 4 threadgroups (thread limit 576); the rate of threadgroups
+against a dispatch of many rounds. Serial: each dispatch waits for the last. Concurrent: they may overlap.
+rounds of a core threadgroups       serial   concurrent
+            0.25           16        0.88         0.96~
+            0.50           32        0.97         1.00 
+            1.00           64        0.99         0.99 
+            1.02           65        0.79         0.99 
+            1.25           80        0.97         1.00 
+            1.50           96        0.99         0.99~
+            2.00          128        0.98~        1.00 
+            2.02          129        0.89~        1.00 
+            3.00          192        0.99         1.00~
+            4.00          256        1.00         1.00 
+            8.00          512        0.96         0.97 
+           16.00         1024        0.97         0.97 
+(clock during these measurements: 1.296-1.296 GHz; cycles are at the measured clock)
+
+A chain of 64 dependent passes (each thread reads what it wrote in the last): GPU us a pass
+grid         work    serial conc.+scope  conc.+list    2 chains  no barrier     fused
+1 a core       16     2.92~       2.91~       2.96~       1.75~       0.26~     0.56 
+1 a core      256     9.93~      10.42~      10.29~       5.41~       1.46      7.42 
+1 a core     4096   122.29      122.91~     123.52       63.97~      23.30~   117.79 
+4 a core       16     3.10~       3.19~       2.95~       2.16~       0.51      0.58 
+4 a core      256    10.82       10.97~      10.83~       8.19~       5.26      7.58 
+4 a core     4096   127.05      126.25      127.33       95.57~      82.86~   119.16~
+16 a core      16     4.54~       4.75~       4.34~       3.27~       1.72~     1.39 
+16 a core     256    24.68       25.37~      24.73~      24.56       20.34     20.30 
+16 a core    4096   337.35      339.05      338.65      353.25      331.61    328.56 
+(clock during these measurements: 1.296-1.296 GHz; cycles are at the measured clock)
+
+Two passes in one concurrent encoder, a diagnostic: threadgroups of 128 counted by the kernels themselves, the most
+on the whole GPU over its cores. 'while' counts only at starts while the other pass had threadgroups running.
+Atomics on the counters disturb the passes; this shows whether passes interleave, not how a core shares out.
+ live, A and B    order  A alone  B alone  A while B  B while A       both
+       80,  80  A first     4.00     4.00       0.00       3.44       4.00
+       80,  80  B first     4.00     4.00       3.25       0.00       4.00
+       80,  48  A first     4.00     7.00       0.00       4.62       5.00
+       80,  48  B first     4.00     7.00       3.56       0.00       5.00
+      104,  48  A first     3.00     7.00       3.00       4.19       5.00
+      104,  48  B first     3.00     7.00       3.00       0.00       5.00
+
+A pass bound by memory (reading 256 MB once, one dispatch) and one bound by matrix products: ms, median of interleaved rounds
+  memory alone 1.63, products alone 2.06, one after the other 3.72; at once, memory first 2.29 (0.62 of the sum),
+  products first 2.86 (0.78 of the sum); the longer alone is 0.56 of the sum. Clock 1.296 GHz on average.
+
+clock check at the end: matrix products 2.45 T a second at 1.296 GHz measured, 92% of 128 a core and cycle
