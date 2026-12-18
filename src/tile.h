@@ -1,0 +1,165 @@
+// A synthetic matrix tile with quantized weights: where the time goes as its parts are added, how matrix products and
+// decoding share a core, what loading matrix fragments costs, and what more threadgroups a core are worth.
+#pragma once
+#include "harness.h"
+
+struct Tile {
+  Probe &p;
+  id<MTLBuffer> acts = nil, weights = nil;
+
+  struct Parts { unsigned tgload, stage, device, decode, dbl, pad; };
+  id<MTLComputePipelineState> pipe(Parts v) {
+    return p.pipeline(@"tile", @{@"TILE" : @"1", @"TGLOAD" : @(v.tgload).stringValue, @"STAGE" : @(v.stage).stringValue,
+      @"DEVICE" : @(v.device).stringValue, @"DECODE" : @(v.decode).stringValue, @"DOUBLE" : @(v.dbl).stringValue,
+      @"PAD" : @(v.pad).stringValue, @"ACT_MASK" : @"65535", @"WEIGHT_MASK" : @"1048575"});
+  }
+  // Core cycles a threadgroup step (one 32 x 64 x 32 piece of the tile) and the threadgroups a core holds.
+  struct Result { Stat cycles; unsigned resident; unsigned limit; };
+  Result run(Parts v, unsigned reserve = 0) {
+    if (!acts) {
+      acts = p.buffer(acts, size_t(1) << 20);
+      weights = p.buffer(weights, size_t(8) << 20);
+    }
+    id<MTLComputePipelineState> q = pipe(v);
+    const unsigned limit = unsigned(q.maxTotalThreadsPerThreadgroup);
+    const unsigned stage = unsigned(q.staticThreadgroupMemoryLength) + std::max(reserve, 16u);
+    const unsigned resident = std::min(limit / 128, 65536 / ((stage + 2047) / 2048 * 2048));
+    const unsigned groups = p.cores * std::max(1u, resident) * 4;
+    const Stat step = p.perUnit([&](uint32_t n) -> Encode {
+      return [=, this](id<MTLComputeCommandEncoder> e) {
+        [e setComputePipelineState:q];
+        [e setBuffer:acts offset:0 atIndex:0];
+        [e setBuffer:p.sink offset:0 atIndex:1];
+        [e setBytes:&n length:4 atIndex:2];
+        [e setBuffer:weights offset:0 atIndex:3];
+        [e setThreadgroupMemoryLength:std::max(reserve, 16u) atIndex:0];
+        Probe::go(e, groups, 128);
+      };
+    });
+    return {p.cycles(step) * (double(p.cores) / groups), resident, limit};
+  }
+
+  void parts() {
+    printf("A synthetic tile: 128 threads make 32 x 64 outputs, 32 of K a step: 128 products of 8 x 8 x 8, 4 core cycles each\n");
+    printf("at best, so 512 core cycles a step if the core did nothing else. Core cycles a threadgroup step, by parts added:\n");
+    printf("%-58s %10s %8s %8s %9s %12s %8s\n", "parts", "cycles", "of peak", "limit", "resident", "at 4 a core", "of peak");
+    struct V { const char *name; Parts v; };
+    const V vs[] = {
+        {"products, fragments in registers", {0, 0, 0, 0, 0, 0}},
+        {"+ fragments loaded from threadgroup memory", {1, 0, 0, 0, 0, 0}},
+        {"+ stage written each step, 2 barriers", {1, 1, 0, 0, 0, 0}},
+        {"+ the stage's data loaded from memory (no decoding)", {1, 1, 1, 0, 0, 0}},
+        {"+ 4-bit decoding, magic half", {1, 1, 1, 1, 0, 0}},
+        {"+ 4-bit decoding, shift, mask, convert", {1, 1, 1, 2, 0, 0}},
+        {"magic half, double stage, 1 barrier", {1, 1, 1, 1, 1, 0}},
+        {"shift-convert, double stage, 1 barrier", {1, 1, 1, 2, 1, 0}},
+        {"magic half, double stage, rows padded by 8 halfs", {1, 1, 1, 1, 1, 8}},
+        {"stage from registers, 2 barriers, rows padded by 8", {1, 1, 0, 0, 0, 8}},
+    };
+    for (auto &x : vs) {
+      const Result r = run(x.v), four = run(x.v, reserveFor(x.v, 4));
+      printf("%-58s %s %7.0f%% %8u %9u %s %7.0f%%\n", x.name, Probe::fmt(r.cycles, 0, 10).c_str(), 100 * 512 / r.cycles.med, r.limit, r.resident,
+             Probe::fmt(four.cycles, 0, 12).c_str(), 100 * 512 / four.cycles.med);
+      p.record("tile", x.name, r.cycles, "core cycles a threadgroup step");
+      p.record("tile", std::string(x.name) + ", 4 threadgroups a core", four.cycles, "core cycles a threadgroup step");
+    }
+    for (auto [name, v] : std::vector<std::pair<const char *, Parts>>{{"single stage (magic half)", {1, 1, 1, 1, 0, 0}}, {"double stage (magic half)", {1, 1, 1, 1, 1, 0}}}) {
+      printf("\nThe tile, %s, with fewer threadgroups a core, admitted by reserving threadgroup memory:\n", name);
+      for (unsigned want = 1; want <= 8; ++want) {
+        const unsigned reserve = reserveFor(v, want);
+        if (!reserve) continue;
+        const Result r = run(v, reserve);
+        if (r.resident != want) continue;
+        printf("  %u resident: %s core cycles a step, %3.0f%% of peak\n", r.resident, Probe::fmt(r.cycles, 0, 8).c_str(), 100 * 512 / r.cycles.med);
+        p.record("tile occupancy", std::string(name) + ", " + std::to_string(r.resident) + " threadgroups a core", r.cycles, "core cycles a threadgroup step");
+      }
+    }
+  }
+  // Threadgroup memory to reserve so that `want` threadgroups fit a core (64 KB in steps of 2 KB), 0 if they cannot.
+  unsigned reserveFor(Parts v, unsigned want) {
+    const unsigned stat = unsigned(pipe(v).staticThreadgroupMemoryLength);
+    const unsigned total = 65536 / want / 2048 * 2048;
+    if (total < stat + 16 || 65536 / total != want) return 0;
+    return (total - stat) / 16 * 16;
+  }
+
+  // Core cycles a step of the mixed kernel, `simds` SIMD groups a core.
+  Stat mixed(unsigned products, unsigned words, unsigned ahead, unsigned simds) {
+    auto q = p.pipeline(@"mixed", @{@"MIXED" : @"1", @"PRODUCTS" : @(products).stringValue, @"WORDS" : @(words).stringValue, @"AHEAD" : @(ahead).stringValue});
+    const unsigned groups = p.cores * simds / 4;
+    const Stat step = p.perUnit([&](uint32_t n) -> Encode {
+      return [=, this](id<MTLComputeCommandEncoder> e) {
+        [e setComputePipelineState:q];
+        p.bindIn(e, 'u');
+        [e setBytes:&n length:4 atIndex:2];
+        Probe::go(e, groups, 128);
+      };
+    });
+    lastLimit = unsigned(q.maxTotalThreadsPerThreadgroup);
+    return p.cycles(step) / simds;
+  }
+  unsigned lastLimit = 0;
+  void mixedRun() {
+    printf("Matrix products beside decoding: core cycles a SIMD group step; 16 products a step, and 4-bit words decoded into\n");
+    printf("B fragments (magic half; a word fills 4 fragments). 'sum' is products alone plus decoding alone; 'hidden' is the\n");
+    printf("share of the shorter of the two that running them together hid.\n");
+    printf("%6s %6s %10s %10s %10s %10s %10s %10s %10s\n", "SIMDs", "words", "products", "decoding", "sum", "same step", "hidden", "step ahead", "hidden");
+    for (unsigned simds : {8, 16, 24}) {
+      const Stat prod = mixed(16, 0, 0, simds);
+      for (unsigned words : {1, 2, 4, 8}) {
+        const Stat dec = mixed(0, words, 0, simds), same = mixed(16, words, 0, simds);
+        const unsigned limitSame = lastLimit;
+        const Stat ahead = mixed(16, words, 1, simds);
+        if (std::min(limitSame, lastLimit) / 32 < simds) printf("       (thread limit %u / %u: fewer than %u SIMD groups fit a core)\n", limitSame, lastLimit, simds);
+        const double sum = prod.med + dec.med, shorter = std::min(prod.med, dec.med);
+        printf("%6u %6u %s %s %10.1f %s %9.0f%% %s %9.0f%%\n", simds, words, Probe::fmt(prod, 1, 10).c_str(), Probe::fmt(dec, 1, 10).c_str(), sum,
+               Probe::fmt(same, 1, 10).c_str(), 100 * (sum - same.med) / shorter, Probe::fmt(ahead, 1, 10).c_str(), 100 * (sum - ahead.med) / shorter);
+        const std::string name = std::to_string(simds) + " SIMD groups, " + std::to_string(words) + " words";
+        p.record("mixed", name + ", products alone", prod, "core cycles a SIMD group step"), p.record("mixed", name + ", decoding alone", dec, "core cycles a SIMD group step");
+        p.record("mixed", name + ", same step", same, "core cycles a SIMD group step"), p.record("mixed", name + ", a step ahead", ahead, "core cycles a SIMD group step");
+      }
+    }
+  }
+
+  void fragments() {
+    printf("Loading 8 x 8 half fragments (simdgroup_load), each into one product: core cycles a load and product, a SIMD group\n");
+    printf("(16 SIMD groups a core); 'load' subtracts the product alone, with its fragment in registers\n");
+    printf("%-44s %10s %10s\n", "from", "with product", "load");
+    id<MTLBuffer> dev = p.buffer(acts, size_t(1) << 20);
+    auto measure = [&](unsigned loads, unsigned stride, unsigned transpose, unsigned device) {
+      auto q = p.pipeline(@"fragments", @{@"FRAGMENTS" : @"1", @"LOADS" : @(loads).stringValue, @"STRIDE" : @(stride).stringValue,
+        @"TRANSPOSE" : transpose ? @"true" : @"false", @"FROM_DEVICE" : @(device).stringValue});
+      const unsigned groups = p.cores * 4;
+      const Stat step = p.perUnit([&](uint32_t n) -> Encode {
+        return [=, this](id<MTLComputeCommandEncoder> e) {
+          [e setComputePipelineState:q];
+          [e setBuffer:dev offset:0 atIndex:0];
+          [e setBuffer:p.sink offset:0 atIndex:1];
+          [e setBytes:&n length:4 atIndex:2];
+          Probe::go(e, groups, 128);
+        };
+      });
+      return p.cycles(step) / (8.0 * 16);
+    };
+    const Stat alone = measure(0, 64, 0, 0);
+    printf("%-44s %s %10s\n", "(products alone, fragment in registers)", Probe::fmt(alone, 2, 10).c_str(), "-");
+    struct F { const char *name; unsigned stride, transpose, device; };
+    const F fs[] = {{"threadgroup, row stride 8 halfs", 8, 0, 0}, {"threadgroup, stride 16", 16, 0, 0}, {"threadgroup, stride 32", 32, 0, 0},
+                    {"threadgroup, stride 40 (32 + 8)", 40, 0, 0}, {"threadgroup, stride 64", 64, 0, 0}, {"threadgroup, stride 72 (64 + 8)", 72, 0, 0},
+                    {"threadgroup, stride 64, transposed", 64, 1, 0}, {"threadgroup, stride 72, transposed", 72, 1, 0},
+                    {"device memory (cached), stride 64", 64, 0, 1}, {"device memory (cached), stride 64, transposed", 64, 1, 1}};
+    for (auto &f : fs) {
+      const Stat c = measure(1, f.stride, f.transpose, f.device);
+      printf("%-44s %s %10.2f\n", f.name, Probe::fmt(c, 2, 10).c_str(), c.med - alone.med);
+      p.record("fragments", f.name, c, "core cycles a load and product");
+    }
+  }
+
+  void run() {
+    for (auto f : {&Tile::parts, &Tile::mixedRun, &Tile::fragments}) {
+      (this->*f)();
+      p.clockNote();
+      printf("\n");
+    }
+  }
+};
