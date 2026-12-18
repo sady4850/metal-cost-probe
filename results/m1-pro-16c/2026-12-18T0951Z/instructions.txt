@@ -1,0 +1,171 @@
+clock: nominal 1.296 GHz (the top of the system's table of GPU states); matrix products: 1.68 T fp32 multiply-adds a second
+at a measured 0.898 GHz (100% of the time below the top state): 91% of 128 a core and cycle at the measured clock
+
+8 x 8 x 8 products, D = A B + C: core cycles a product (4.0 is 128 multiply-adds a cycle)
+By types, with exactly 2, 4, 8 or 16 SIMD groups resident a core (two threadgroups a core, held to two by 32 KB of
+threadgroup memory each; 8 rounds of the grid):
+A, B, C               chains   2 SIMDs         4         8        16
+half, float, float         1    14.48      7.27      4.56      4.55 
+half, float, float         4    10.72      4.77      4.59      4.51 
+half, float, float        16     9.41      4.70      4.30      4.09 
+half, half, float          1    14.34      6.23~     4.61      4.53 
+half, half, float          4    10.72      5.36      7.87      4.96 
+half, half, float         16     9.60      4.80      4.39      4.17 
+float, float, float        1    14.20      6.34      4.60      4.55 
+float, float, float        4    10.95~     5.55      4.54      4.40 
+float, float, float       16     8.33      4.70      4.27      4.07 
+half, half, half           1    12.50      6.25      4.52      4.43 
+half, half, half           4    10.55      5.27~     4.39      4.31 
+half, half, half          16     8.32      4.69      4.21      4.07 
+
+By SIMD groups a core (half, float, float). 'resident': exactly that many resident, as above (even counts only).
+'one round': a grid of cores x SIMDs threadgroups of 32, so its time is the busiest core's, however the GPU places them.
+ SIMDs resident 8ch  resident 16  1 round 8ch   1 round 16
+     1            -            -       17.34        16.72 
+     2        8.67         9.41~        8.67         8.37 
+     3            -            -        5.78         5.58 
+     4        4.34         4.70         4.34         4.18 
+     5            -            -        6.75         6.58 
+     6        5.47         4.36         6.28         6.33 
+     7            -            -        5.39         5.43 
+     8        4.60         4.30         5.46         5.26 
+     9            -            -        4.86         4.68 
+    10        4.41         4.17         5.21         4.97 
+    11            -            -        4.73         4.56 
+    12        4.22         4.09         4.34         4.16 
+    13            -            -        4.65         4.85 
+    14        4.22         4.22~        4.83~        4.56 
+    15            -            -        4.62         4.61~
+    16        4.16         4.09         4.37         4.51 
+    17            -            -        4.70         4.61 
+    18        4.16         4.08         4.45         4.40 
+    19            -            -        4.55         4.48 
+    20        4.14         4.08         4.38         4.28 
+    21            -            -        4.63         4.42 
+    22        4.46         4.30         4.42~        4.34 
+    23            -            -        4.52         4.43 
+    24        4.14         4.08         4.37         4.27 
+    25            -            -        4.42         4.35 
+    26        4.14         4.06         4.29         4.30 
+    27            -            -        4.45         4.37 
+    28        4.13         4.07         4.32         4.22 
+    29            -            -        4.41         4.33 
+    30        4.13         4.06         4.32         4.20 
+    31            -            -        4.38         4.34 
+    32        4.13         4.06         4.29         4.19 
+(clock during these measurements: 1.296-1.296 GHz; cycles are at the measured clock)
+
+Scalar expressions: core cycles a SIMD group for one update x = f(x, y), from the slope over 8, 16, 24 and 32 updates a step
+Throughput: 4 chains, 48 SIMD groups a core (0.25 would be one instruction a cycle on each of 4 schedulers).
+Latency: 1 chain, 1 SIMD group a core, each update followed by a step that is not linear (so that nothing is computed
+ahead), less that step's own latency. 'Alone' subtracts the add (or and + add) the expression carries.
+expression                          throughput       alone     latency       alone
+float x x - 0.5                                                   2.00               (the step the latency chain adds)
+fp32 fma(x, y, -0.5)                      0.28           -        2.00           -
+fp32 x + y                                0.29           -        2.00           -
+fp32 x * y                                0.29           -        2.00           -
+half x x - 0.5                                                    2.00               (the step the latency chain adds)
+fp16 fma(x, y, -0.5)                      0.30           -        2.00           -
+half2 x x - 0.5                                                   2.00               (the step the latency chain adds)
+half2 fma(x, y, -0.5)                     0.55           -        2.00           - (not linear in the repeats)
+half4 x x - 0.5                                                   4.00               (the step the latency chain adds)
+half4 fma(x, y, -0.5)                     1.14           -        4.50           -
+fp32 -> fp16 -> fp32, + y                 0.71        0.42        4.00        2.00
+uint (x ^ x >> 7) + c                                             7.00               (the step the latency chain adds)
+u32 x + y                                 0.27           -           -           - (latency merged into the chain's step)
+u32 x * y                                 1.10           -        2.99           -
+u32 x * y + 3                             1.17           -        3.27           -
+u32 mulhi(x, y) + y                       2.81        2.54        7.86        7.86 (not linear in the repeats)
+u32 (x >> 3) + y                          1.08        0.81        5.80        5.80 (not linear in the repeats)
+u32 (x << 5) + y                          0.58        0.31        6.29        6.29
+u32 (x & y) + y                           0.53        0.26        4.10        4.10 (not linear in the repeats)
+u32 (x | y) + y                           0.58        0.31        4.38        4.38 (not linear in the repeats)
+u32 (x ^ y) + y                           0.72        0.45        3.79        3.79 (not linear in the repeats)
+u32 (x >> (y & 31)) + y                   1.27        0.74        5.86        1.76 (not linear in the repeats)
+u32 extract_bits(x, 5, 6) + y             1.02        0.75        5.58        5.58
+u32 min(x, y) + y                         0.56        0.29        3.91        3.91 (not linear in the repeats)
+u32 select(x, y, x > y) + 1               0.59        0.32        4.00        4.00
+u32 -> fp32 -> u32, + y                   2.26        1.99        8.31        8.31
+u32 & 2047 -> fp16 -> u32, + y            2.24        1.71       10.39        6.29
+4 bytes -> float4 x 0.5 -> 4 bytes, + y       19.17       18.90       35.14       35.14 (not linear in the repeats)
+u32 x + 2048 y                            1.26           -           -           - (not linear in the repeats) (latency merged into the chain's step)
+ulong (x ^ x >> 7) + c                                           12.00               (the step the latency chain adds)
+u64 x + y                                 1.23           -           -           - (latency merged into the chain's step)
+u64 x * y                                 4.88           -       11.77           - (not linear in the repeats)
+u64 x + 2048 y (y 32-bit)                 4.21           -           -           - (not linear in the repeats) (latency merged into the chain's step)
+(clock during these measurements: 1.296-1.296 GHz; cycles are at the measured clock)
+
+Decoding packed weights in registers: core cycles a weight and SIMD group (48 SIMD groups a core)
+Each weight also gets one fp32 multiply-add; 'decode' subtracts the same kernel with the multiply-adds alone.
+format, method                                  weights   with fma     decode
+multiply-adds alone                                   8      0.298          -
+multiply-adds alone                                   4      0.385          -
+multiply-adds alone                                  16      0.269          -
+4-bit, shift, mask, convert                           8      2.315      2.017
+4-bit, magic half: or 0x6400, subtract                8      0.989      0.690
+4-bit, extract_bits                                   8      1.871      1.572
+8-bit, as_type<char4>                                 4      1.459      1.073
+8-bit, signed shifts                                  4      2.103      1.718
+2-bit, shift, mask, convert                          16      1.880      1.611
+6-bit from 4 + 2 bits of two words                    8      3.082      2.783
+fp4 e2m1, table in constant memory                    8      1.292      0.993
+fp4 e2m1, table in threadgroup memory                 8      1.155      0.856
+fp4 e2m1, bits into a half, scale                     8      3.051      2.752
+(clock during these measurements: 1.296-1.296 GHz; cycles are at the measured clock)
+
+Threadgroup memory: bytes a core and cycle; each SIMD group in its own 4 KB, 8 accesses a step
+access                          1 tg a core            2            4
+read uint, lanes adjacent             28.9~        52.9~        77.1~
+read uint2, adjacent                  49.6         98.7        112.7~
+read uint4, adjacent                  74.5        127.9         95.2 
+write uint, adjacent                  29.9         55.0~        66.7~
+write uint2, adjacent                 47.7~        80.8~       108.6~
+write uint4, adjacent                 71.0~       113.0~        96.2 
+read uint, stride 2 words             29.4~        57.0~        76.8~
+read uint, stride 3                   30.0         59.1         75.6~
+read uint, stride 4                   27.2~        55.0         77.3 
+read uint, stride 8                   25.1~        49.6         70.5 
+read uint, stride 16                  21.5~        35.5~        29.0~
+read uint, stride 32                  16.3~        23.2~        20.6~
+read uint, stride 33                  27.7~        57.5~        78.1~
+(clock during these measurements: 1.296-1.296 GHz; cycles are at the measured clock)
+
+Threadgroup memory, uint4 reads, bytes a core and cycle, by threadgroups resident a core (threadgroups of 128):
+(each access moves 33 vectors on, so that no load repeats within a step)
+SIMD groups' phase, slice a SIMD group                      2        3        4
+in step, 4 KB                                          114.9    112.2~   112.9 
+in step, 2 KB                                          118.6~   110.8    110.6~
+staggered, 4 KB                                        115.6    105.4~   112.4 
+staggered, 2 KB                                        118.3~   110.8    112.9 
+(clock during these measurements: 1.296-1.296 GHz; cycles are at the measured clock)
+
+Barriers: core cycles a step, threadgroups of 128; a step is WORK dependent fp32 multiply-adds, then a barrier or not
+  WORK                1 threadgroup a core                          2                          4
+                 without     with    added  without     with    added  without     with    added
+     0              0.0~   67.0    67.0      0.0~   67.0    67.0      0.0~   71.4~   71.4 
+     4             44.5~   73.1    28.5     42.4    73.1    30.6     42.5    74.6    32.1 
+     8             50.1    81.1    31.0     54.0    81.1    27.1     62.5    99.5    36.9 
+    16             68.4    97.1    28.7     74.0~  117.2~   43.2    101.4   124.0    22.6 
+    32             98.1   129.0    30.9    108.2   138.0    29.8    141.1   188.2    47.2 
+    64            162.1   193.0    30.9    192.3~  264.6~   72.3    287.5~  339.3~   51.8 
+An exchange through threadgroup memory (write, barrier, read another SIMD group's value, barrier): core cycles a step
+  threadgroups of   64, 1 a core:   163.4~
+  threadgroups of   64, 2 a core:   159.0 
+  threadgroups of   64, 4 a core:   159.6~
+  threadgroups of  128, 1 a core:   160.3~
+  threadgroups of  128, 2 a core:   168.0~
+  threadgroups of  128, 4 a core:   174.4 
+  threadgroups of  256, 1 a core:   182.9~
+  threadgroups of  256, 2 a core:   183.9~
+  threadgroups of  256, 4 a core:   206.3~
+(clock during these measurements: 1.296-1.296 GHz; cycles are at the measured clock)
+
+Reductions that the next step depends on: core cycles a step (threadgroups of 128)
+                                                1 tg a core    4 tg a core
+simd_sum                                              70.9~         114.0~
+5 simd_shuffle_xor and adds                           97.9~         155.0~
+threadgroup: simd_sum, memory, 2 barriers            221.9          303.5~
+device atomic add of a SIMD group's sum              588.4~         747.0 
+(clock during these measurements: 1.296-1.296 GHz; cycles are at the measured clock)
+
+clock check at the end: matrix products 2.60 T a second at 1.296 GHz measured, 98% of 128 a core and cycle

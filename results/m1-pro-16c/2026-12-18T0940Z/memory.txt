@@ -1,0 +1,107 @@
+clock: nominal 1.296 GHz (the top of the system's table of GPU states); matrix products: 1.66 T fp32 multiply-adds a second
+at a measured 0.876 GHz (100% of the time below the top state): 93% of 128 a core and cycle at the measured clock
+
+Bandwidth, GB/s, 16 SIMD groups a core, 16 bytes a lane, 512 contiguous bytes a SIMD group and access
+shared: every core walks the same window (its own footprint is the window). private: the window is split
+among all SIMD groups (a core's footprint is the window over 16). Writes only in private slices.
+    window  shared read private read private write shared B/c/cyc private B/c/cyc
+      2 KB        1060~            -            -           80.8              -
+      4 KB         913~            -            -           72.2              -
+      8 KB        1058             -            -           85.1              -
+     16 KB         778~            -            -           65.9              -
+     32 KB         633~            -            -           42.5              -
+     64 KB         585~            -            -           36.4              -
+    128 KB         719         1704~        1277            34.7           82.2
+    256 KB         669         1883         1276            32.3           90.8
+    512 KB         656          662         1255            31.6           31.9
+      1 MB         620          652          656            29.9           31.4
+      2 MB         583          379          509~           28.1           18.3
+      4 MB         530          372          224            25.6           17.9
+      8 MB         439          363          220            21.2           17.5
+     12 MB         396          361          223            19.1           17.4
+     16 MB         385          360          224            18.6           17.4
+     20 MB         378~         297          223            18.2           14.3
+     24 MB         339          241          223            16.3           11.6
+     28 MB         300          209          223            14.5           10.1
+     32 MB         258          199          221            12.5            9.6
+     40 MB         209          184          220            10.1            8.9
+     48 MB         193          181          218             9.3            8.7
+     64 MB         184          179          215             8.9            8.6
+    128 MB            -         173          215               -            8.4
+    256 MB            -         173          211               -            8.3
+    512 MB            -         173          204               -            8.3
+
+One cold pass, timed alone after reading 256 MB of another buffer (private slices, 16 SIMD groups a core):
+   64 MB: read   169~ GB/s, write   205~ GB/s
+  256 MB: read   172  GB/s, write   207  GB/s
+  512 MB: read   172  GB/s, write   204  GB/s
+(clock during these measurements: 0.738-1.296 GHz; cycles are at the measured clock)
+
+Latency of a dependent load, ns (and cycles at the measured clock). Each chain walks its own part of the window
+(window / chains) in a random cycle, continuing from run to run, so a line comes back only after a whole cycle
+of its part. 'in pages': the same lines, with pages in order and the lines random within each 16 KB page.
+    window     1 chain, 128 B    1 a core, 128 B     1 a core, 64 B    1 a core, 256 B 1 a core, in pages
+      4 KB            37 (48)                  -            37 (48)                  -                  -
+      8 KB            37 (48)            37 (48)            37 (48)                  -            37 (48)
+     16 KB            37 (48)            37 (48)            37 (48)            37 (48)            37 (48)
+     32 KB            70 (91)            37 (48)            37 (48)            37 (48)            37 (48)
+     64 KB            70 (91)            37 (48)            37 (48)            37 (48)            37 (48)
+    128 KB            70 (91)            37 (48)            37 (48)            37 (48)            37 (48)
+    256 KB            70 (91)            37 (48)            76 (99)            37 (48)            37 (48)
+    512 KB           97 (125)            76 (99)            76 (99)            37 (48)            76 (99)
+      1 MB          196 (254)            76 (99)            76 (99)            76 (99)            76 (99)
+      2 MB          262 (339)            76 (99)          183 (237)            76 (99)            76 (99)
+      4 MB          263 (341)          182 (236)         192~ (249)         106~ (137)         180~ (233)
+      8 MB          322 (417)         179~ (232)         185~ (239)          182 (236)          185 (240)
+     16 MB          330 (428)         215~ (279)         215~ (278)         185~ (240)         216~ (280)
+     32 MB         348~ (451)          257 (333)          255 (331)          214 (277)          253 (328)
+     64 MB          437 (567)          260 (337)          261 (338)          258 (335)         256~ (331)
+    128 MB         452~ (586)          311 (403)         309~ (401)         310~ (402)          255 (330)
+    256 MB         475~ (618)          325 (422)          336 (435)          337 (436)          254 (330)
+    512 MB         504~ (640)          343 (444)         345~ (447)          351 (455)         250~ (324)
+(clock during these measurements: 1.270-1.301 GHz; cycles are at the measured clock)
+
+Filling DRAM's bandwidth: GB/s reading 512 MB once, by SIMD groups a core and independent loads a lane in flight (16 B)
+   SIMDs          1          2          4          8   loads in flight a lane
+       1        22         38         66        105 
+       2        43         73        113~       159~
+       4        80        119~       152~       156~
+       8        84        143~       144~       158~
+      16        70~       111~       139~       154~
+      32        48~       116~       163~       163~
+By load width, 16 SIMD groups a core:
+   4 B a lane, 1 in flight:    44  GB/s
+   4 B a lane, 4 in flight:    67~ GB/s
+   8 B a lane, 1 in flight:    55  GB/s
+   8 B a lane, 4 in flight:    89~ GB/s
+  16 B a lane, 1 in flight:    76~ GB/s
+  16 B a lane, 4 in flight:   155~ GB/s
+Rows in random order (512 MB, 16 SIMD groups a core, 4 loads of 16 B in flight), against reading it in order:
+  rows of  2048 B:   156  GB/s
+  rows of  8192 B:   158  GB/s
+  rows of 32768 B:   167  GB/s
+(clock during these measurements: 1.296-1.296 GHz; cycles are at the measured clock)
+
+A quantized matrix-vector product: a simple scalar kernel, K = 4096, a 64 MB matrix read once, block scales in
+half, activations read from cache. 'shared rows': every row reads the same activations, so that rows add
+arithmetic but not activation bytes. Outputs are checked against the CPU on 4 columns.
+(GHz and the pipeline's thread limit are those of the ordinary variant)
+weights                          rows         us       GB/s shared rows us      GHz      limit      check
+4-bit, shift, mask, convert         1       554~       136~           543~    1.271       1024         ok
+4-bit, shift, mask, convert         2       813         93            791     1.296        832         ok
+4-bit, shift, mask, convert         4      3543         21           1556     1.296        576         ok
+4-bit, shift, mask, convert         8      8708          9           3315     1.296        448         ok
+4-bit, shift, mask, convert        16     19576          4           6847     1.296        448         ok
+4-bit, magic half                   1      1175~        64~          1344~    0.569       1024         ok
+4-bit, magic half                   2       807         94            778     1.296        896         ok
+4-bit, magic half                   4      3276~        23~          1565~    1.296        576         ok
+4-bit, magic half                   8      9248~         8~          3439~    1.296        448         ok
+4-bit, magic half                  16     21036~         4~          6964     1.296        448         ok
+8-bit, as_type<char4>               1       878~        81~           875~    0.431       1024         ok
+8-bit, as_type<char4>               2       544        131            547     1.296        896         ok
+8-bit, as_type<char4>               4      1900         38           1004     1.296        576         ok
+8-bit, as_type<char4>               8      4504         16           1948     1.296        448         ok
+8-bit, as_type<char4>              16     10311          7           4095     1.296        448         ok
+(clock during these measurements: 0.393-1.296 GHz; cycles are at the measured clock)
+
+clock check at the end: matrix products 2.60 T a second at 1.296 GHz measured, 98% of 128 a core and cycle

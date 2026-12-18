@@ -1,0 +1,888 @@
+test,case,value,unit,p25,p75,ghz
+clock,"nominal GHz",1.296,GHz,,,1.296
+clock,"matrix products at the start",2.6,T fp32 FMA a second,,,1.296
+matrix,"half, float, float, chains 1, 2 SIMD groups resident",14.484,core cycles,14.484,14.485,1.296
+matrix,"half, float, float, chains 1, 4 SIMD groups resident",7.2747,core cycles,7.2745,7.2748,1.296
+matrix,"half, float, float, chains 1, 8 SIMD groups resident",4.5607,core cycles,4.5605,4.5608,1.296
+matrix,"half, float, float, chains 1, 16 SIMD groups resident",4.5408,core cycles,4.5395,4.5539,1.296
+matrix,"half, float, float, chains 4, 2 SIMD groups resident",10.722,core cycles,10.722,10.723,1.296
+matrix,"half, float, float, chains 4, 4 SIMD groups resident",4.7656,core cycles,4.7655,4.7657,1.296
+matrix,"half, float, float, chains 4, 8 SIMD groups resident",4.575,core cycles,4.5353,4.5883,1.296
+matrix,"half, float, float, chains 4, 16 SIMD groups resident",4.5131,core cycles,4.5098,4.5196,1.296
+matrix,"half, float, float, chains 16, 2 SIMD groups resident",9.405,core cycles,9.4048,9.4056,1.296
+matrix,"half, float, float, chains 16, 4 SIMD groups resident",4.7036,core cycles,4.7032,4.7037,1.296
+matrix,"half, float, float, chains 16, 8 SIMD groups resident",4.3245,core cycles,4.3207,4.3289,1.296
+matrix,"half, float, float, chains 16, 16 SIMD groups resident",4.0997,core cycles,4.0964,4.1003,1.296
+matrix,"half, half, float, chains 1, 2 SIMD groups resident",14.344,core cycles,14.343,14.344,1.296
+matrix,"half, half, float, chains 1, 4 SIMD groups resident",6.3831,core cycles,6.3828,6.3833,1.296
+matrix,"half, half, float, chains 1, 8 SIMD groups resident",4.5911,core cycles,4.5798,4.5928,1.296
+matrix,"half, half, float, chains 1, 16 SIMD groups resident",4.5247,core cycles,4.5199,4.5379,1.296
+matrix,"half, half, float, chains 4, 2 SIMD groups resident",10.723,core cycles,10.722,10.723,1.296
+matrix,"half, half, float, chains 4, 4 SIMD groups resident",5.3633,core cycles,5.3632,5.3634,1.296
+matrix,"half, half, float, chains 4, 8 SIMD groups resident",7.7605,core cycles,7.6916,7.7949,1.296
+matrix,"half, half, float, chains 4, 16 SIMD groups resident",4.8734,core cycles,4.8614,4.9022,1.296
+matrix,"half, half, float, chains 16, 2 SIMD groups resident",9.5976,core cycles,9.5975,9.5978,1.296
+matrix,"half, half, float, chains 16, 4 SIMD groups resident",4.7999,core cycles,4.7996,4.8001,1.296
+matrix,"half, half, float, chains 16, 8 SIMD groups resident",4.3982,core cycles,4.3972,4.4007,1.296
+matrix,"half, half, float, chains 16, 16 SIMD groups resident",4.1649,core cycles,4.1638,4.1675,1.296
+matrix,"float, float, float, chains 1, 2 SIMD groups resident",14.203,core cycles,14.203,14.203,1.296
+matrix,"float, float, float, chains 1, 4 SIMD groups resident",6.3324,core cycles,6.3203,6.3377,1.296
+matrix,"float, float, float, chains 1, 8 SIMD groups resident",4.5745,core cycles,4.5711,4.5851,1.296
+matrix,"float, float, float, chains 1, 16 SIMD groups resident",4.5444,core cycles,4.5411,4.557,1.296
+matrix,"float, float, float, chains 4, 2 SIMD groups resident",9.967,core cycles,9.844,10.951,1.296
+matrix,"float, float, float, chains 4, 4 SIMD groups resident",5.5528,core cycles,5.5525,5.5529,1.296
+matrix,"float, float, float, chains 4, 8 SIMD groups resident",4.5365,core cycles,4.5314,4.5423,1.296
+matrix,"float, float, float, chains 4, 16 SIMD groups resident",4.3961,core cycles,4.3946,4.4014,1.296
+matrix,"float, float, float, chains 16, 2 SIMD groups resident",8.3289,core cycles,8.3288,8.3293,1.296
+matrix,"float, float, float, chains 16, 4 SIMD groups resident",4.7033,core cycles,4.7027,4.7036,1.296
+matrix,"float, float, float, chains 16, 8 SIMD groups resident",4.2535,core cycles,4.2533,4.2546,1.296
+matrix,"float, float, float, chains 16, 16 SIMD groups resident",4.062,core cycles,4.0566,4.0709,1.296
+matrix,"half, half, half, chains 1, 2 SIMD groups resident",14.062,core cycles,14.062,14.063,1.296
+matrix,"half, half, half, chains 1, 4 SIMD groups resident",6.2499,core cycles,6.2496,6.25,1.296
+matrix,"half, half, half, chains 1, 8 SIMD groups resident",4.5149,core cycles,4.5131,4.5184,1.296
+matrix,"half, half, half, chains 1, 16 SIMD groups resident",4.4321,core cycles,4.4262,4.4342,1.296
+matrix,"half, half, half, chains 4, 2 SIMD groups resident",10.546,core cycles,9.3743,10.781,1.296
+matrix,"half, half, half, chains 4, 4 SIMD groups resident",5.2738,core cycles,5.2735,5.2738,1.296
+matrix,"half, half, half, chains 4, 8 SIMD groups resident",4.3836,core cycles,4.3831,4.3873,1.296
+matrix,"half, half, half, chains 4, 16 SIMD groups resident",4.3135,core cycles,4.3036,4.3154,1.296
+matrix,"half, half, half, chains 16, 2 SIMD groups resident",9.3615,core cycles,9.3609,9.3616,1.296
+matrix,"half, half, half, chains 16, 4 SIMD groups resident",4.6865,core cycles,4.6863,4.6866,1.296
+matrix,"half, half, half, chains 16, 8 SIMD groups resident",4.2167,core cycles,4.2064,4.2202,1.296
+matrix,"half, half, half, chains 16, 16 SIMD groups resident",4.0796,core cycles,4.0769,4.0809,1.296
+matrix geometry,"1 SIMD groups, chains 8, one round",17.343,core cycles,17.343,17.344,1.296
+matrix geometry,"1 SIMD groups, chains 16, one round",16.719,core cycles,16.718,16.719,1.296
+matrix geometry,"2 SIMD groups, chains 8, resident",8.6717,core cycles,8.6712,8.6717,1.296
+matrix geometry,"2 SIMD groups, chains 16, resident",9.4061,core cycles,9.405,9.614,1.296
+matrix geometry,"2 SIMD groups, chains 8, one round",8.6719,core cycles,8.6717,8.6724,1.296
+matrix geometry,"2 SIMD groups, chains 16, one round",8.367,core cycles,8.3667,8.3676,1.296
+matrix geometry,"3 SIMD groups, chains 8, one round",5.7816,core cycles,5.7813,5.782,1.296
+matrix geometry,"3 SIMD groups, chains 16, one round",5.5792,core cycles,5.5788,5.5795,1.296
+matrix geometry,"4 SIMD groups, chains 8, resident",4.336,core cycles,4.3358,4.336,1.296
+matrix geometry,"4 SIMD groups, chains 16, resident",4.7031,core cycles,4.703,4.7036,1.296
+matrix geometry,"4 SIMD groups, chains 8, one round",4.3365,core cycles,4.3364,4.3366,1.296
+matrix geometry,"4 SIMD groups, chains 16, one round",4.1844,core cycles,4.1841,4.1846,1.296
+matrix geometry,"5 SIMD groups, chains 8, one round",6.7519,core cycles,6.7518,6.7521,1.296
+matrix geometry,"5 SIMD groups, chains 16, one round",6.5797,core cycles,6.579,6.5798,1.296
+matrix geometry,"6 SIMD groups, chains 8, resident",5.4593,core cycles,5.4578,5.5142,1.296
+matrix geometry,"6 SIMD groups, chains 16, resident",4.4002,core cycles,4.3579,4.4345,1.296
+matrix geometry,"6 SIMD groups, chains 8, one round",6.2773,core cycles,6.277,6.2775,1.296
+matrix geometry,"6 SIMD groups, chains 16, one round",6.3254,core cycles,6.3244,6.3314,1.296
+matrix geometry,"7 SIMD groups, chains 8, one round",5.3857,core cycles,5.3854,5.3857,1.296
+matrix geometry,"7 SIMD groups, chains 16, one round",5.416,core cycles,5.4121,5.4176,1.296
+matrix geometry,"8 SIMD groups, chains 8, resident",4.6014,core cycles,4.6007,4.6046,1.296
+matrix geometry,"8 SIMD groups, chains 16, resident",4.3025,core cycles,4.2885,4.3157,1.296
+matrix geometry,"8 SIMD groups, chains 8, one round",5.4555,core cycles,5.4554,5.4556,1.296
+matrix geometry,"8 SIMD groups, chains 16, one round",5.1994,core cycles,5.1895,5.2068,1.296
+matrix geometry,"9 SIMD groups, chains 8, one round",4.8747,core cycles,4.8745,4.8749,1.296
+matrix geometry,"9 SIMD groups, chains 16, one round",4.6032,core cycles,4.5931,4.6036,1.296
+matrix geometry,"10 SIMD groups, chains 8, resident",4.418,core cycles,4.4103,4.4245,1.296
+matrix geometry,"10 SIMD groups, chains 16, resident",4.1502,core cycles,4.1346,4.1543,1.296
+matrix geometry,"10 SIMD groups, chains 8, one round",5.2093,core cycles,5.2092,5.2095,1.296
+matrix geometry,"10 SIMD groups, chains 16, one round",5.5776,core cycles,5.565,5.5837,1.296
+matrix geometry,"11 SIMD groups, chains 8, one round",4.7356,core cycles,4.7354,4.7357,1.296
+matrix geometry,"11 SIMD groups, chains 16, one round",5.0646,core cycles,5.0564,5.0673,1.296
+matrix geometry,"12 SIMD groups, chains 8, resident",4.2169,core cycles,4.2139,4.2217,1.296
+matrix geometry,"12 SIMD groups, chains 16, resident",4.0786,core cycles,4.072,4.0815,1.296
+matrix geometry,"12 SIMD groups, chains 8, one round",4.3492,core cycles,4.3488,4.3504,1.296
+matrix geometry,"12 SIMD groups, chains 16, one round",4.6988,core cycles,4.647,4.8551,1.296
+matrix geometry,"13 SIMD groups, chains 8, one round",4.6865,core cycles,4.6828,4.7032,1.296
+matrix geometry,"13 SIMD groups, chains 16, one round",4.9062,core cycles,4.9035,4.9066,1.296
+matrix geometry,"14 SIMD groups, chains 8, resident",4.2108,core cycles,4.2015,4.2206,1.296
+matrix geometry,"14 SIMD groups, chains 16, resident",4.0975,core cycles,4.091,4.1034,1.296
+matrix geometry,"14 SIMD groups, chains 8, one round",4.3134,core cycles,4.2837,4.4283,1.296
+matrix geometry,"14 SIMD groups, chains 16, one round",4.4769,core cycles,4.4769,4.4771,1.296
+matrix geometry,"15 SIMD groups, chains 8, one round",4.6947,core cycles,4.6393,4.8044,1.296
+matrix geometry,"15 SIMD groups, chains 16, one round",4.7614,core cycles,4.7607,4.7626,1.296
+matrix geometry,"16 SIMD groups, chains 8, resident",4.1708,core cycles,4.1583,4.177,1.296
+matrix geometry,"16 SIMD groups, chains 16, resident",4.1034,core cycles,4.1003,4.1037,1.296
+matrix geometry,"16 SIMD groups, chains 8, one round",4.3658,core cycles,4.3256,4.4128,1.296
+matrix geometry,"16 SIMD groups, chains 16, one round",4.4247,core cycles,4.3675,4.4273,1.296
+matrix geometry,"17 SIMD groups, chains 8, one round",4.6859,core cycles,4.6697,4.6899,1.296
+matrix geometry,"17 SIMD groups, chains 16, one round",4.6575,core cycles,4.6513,4.667,1.296
+matrix geometry,"18 SIMD groups, chains 8, resident",4.1637,core cycles,4.1575,4.1654,1.296
+matrix geometry,"18 SIMD groups, chains 16, resident",4.0842,core cycles,4.0812,4.0845,1.296
+matrix geometry,"18 SIMD groups, chains 8, one round",4.3808,core cycles,4.3731,4.4598,1.296
+matrix geometry,"18 SIMD groups, chains 16, one round",4.3901,core cycles,4.3752,4.4127,1.296
+matrix geometry,"19 SIMD groups, chains 8, one round",4.5784,core cycles,4.5617,4.7476,1.296
+matrix geometry,"19 SIMD groups, chains 16, one round",4.5464,core cycles,4.5053,4.5579,1.296
+matrix geometry,"20 SIMD groups, chains 8, resident",4.1419,core cycles,4.1415,4.1434,1.296
+matrix geometry,"20 SIMD groups, chains 16, resident",4.0818,core cycles,4.0757,4.0823,1.296
+matrix geometry,"20 SIMD groups, chains 8, one round",4.3687,core cycles,4.3232,4.3699,1.296
+matrix geometry,"20 SIMD groups, chains 16, one round",4.2902,core cycles,4.2781,4.2984,1.296
+matrix geometry,"21 SIMD groups, chains 8, one round",4.531,core cycles,4.5087,4.5481,1.296
+matrix geometry,"21 SIMD groups, chains 16, one round",4.4189,core cycles,4.38,4.4601,1.296
+matrix geometry,"22 SIMD groups, chains 8, resident",4.1387,core cycles,4.1377,4.1402,1.296
+matrix geometry,"22 SIMD groups, chains 16, resident",4.0737,core cycles,4.0724,4.0748,1.296
+matrix geometry,"22 SIMD groups, chains 8, one round",4.3911,core cycles,4.3858,4.4184,1.296
+matrix geometry,"22 SIMD groups, chains 16, one round",4.3188,core cycles,4.3059,4.3266,1.296
+matrix geometry,"23 SIMD groups, chains 8, one round",4.4519,core cycles,4.4035,4.5142,1.296
+matrix geometry,"23 SIMD groups, chains 16, one round",4.4356,core cycles,4.4258,4.4617,1.296
+matrix geometry,"24 SIMD groups, chains 8, resident",4.1341,core cycles,4.13,4.1392,1.296
+matrix geometry,"24 SIMD groups, chains 16, resident",4.0726,core cycles,4.0672,4.0772,1.296
+matrix geometry,"24 SIMD groups, chains 8, one round",4.3088,core cycles,4.2994,4.3284,1.296
+matrix geometry,"24 SIMD groups, chains 16, one round",4.2556,core cycles,4.241,4.2735,1.296
+matrix geometry,"25 SIMD groups, chains 8, one round",4.4888,core cycles,4.4602,4.4903,1.296
+matrix geometry,"25 SIMD groups, chains 16, one round",4.41,core cycles,4.3948,4.4329,1.296
+matrix geometry,"26 SIMD groups, chains 8, resident",4.1352,core cycles,4.1346,4.137,1.296
+matrix geometry,"26 SIMD groups, chains 16, resident",4.0775,core cycles,4.0714,4.0788,1.296
+matrix geometry,"26 SIMD groups, chains 8, one round",4.3233,core cycles,4.3016,4.3259,1.296
+matrix geometry,"26 SIMD groups, chains 16, one round",4.2657,core cycles,4.2188,4.3099,1.296
+matrix geometry,"27 SIMD groups, chains 8, one round",4.4561,core cycles,4.4512,4.461,1.296
+matrix geometry,"27 SIMD groups, chains 16, one round",4.3763,core cycles,4.3554,4.3909,1.296
+matrix geometry,"28 SIMD groups, chains 8, resident",4.1322,core cycles,4.1316,4.1327,1.296
+matrix geometry,"28 SIMD groups, chains 16, resident",4.0666,core cycles,4.0631,4.0695,1.296
+matrix geometry,"28 SIMD groups, chains 8, one round",4.3046,core cycles,4.2973,4.3132,1.296
+matrix geometry,"28 SIMD groups, chains 16, one round",4.2301,core cycles,4.2079,4.2432,1.296
+matrix geometry,"29 SIMD groups, chains 8, one round",4.4286,core cycles,4.4039,4.4404,1.296
+matrix geometry,"29 SIMD groups, chains 16, one round",4.3539,core cycles,4.3473,4.3636,1.296
+matrix geometry,"30 SIMD groups, chains 8, resident",4.1305,core cycles,4.1297,4.1329,1.296
+matrix geometry,"30 SIMD groups, chains 16, resident",4.0609,core cycles,4.0602,4.0666,1.296
+matrix geometry,"30 SIMD groups, chains 8, one round",4.2894,core cycles,4.2566,4.2923,1.296
+matrix geometry,"30 SIMD groups, chains 16, one round",4.2164,core cycles,4.2042,4.2294,1.296
+matrix geometry,"31 SIMD groups, chains 8, one round",4.4319,core cycles,4.4049,4.4402,1.296
+matrix geometry,"31 SIMD groups, chains 16, one round",4.3219,core cycles,4.3168,4.3372,1.296
+matrix geometry,"32 SIMD groups, chains 8, resident",4.1291,core cycles,4.1273,4.1313,1.296
+matrix geometry,"32 SIMD groups, chains 16, resident",4.0681,core cycles,4.0666,4.0712,1.296
+matrix geometry,"32 SIMD groups, chains 8, one round",4.2746,core cycles,4.2645,4.2938,1.296
+matrix geometry,"32 SIMD groups, chains 16, one round",4.1918,core cycles,4.1781,4.2104,1.296
+scalar,"fp32 fma(x, y, -0.5), throughput",0.27164,core cycles a SIMD group,,,1.296
+scalar,"fp32 fma(x, y, -0.5), latency",2.0002,core cycles,,,1.296
+scalar,"fp32 x + y, throughput",0.2922,core cycles a SIMD group,,,1.296
+scalar,"fp32 x + y, latency",2.0003,core cycles,,,1.296
+scalar,"fp32 x * y, throughput",0.27558,core cycles a SIMD group,,,1.296
+scalar,"fp32 x * y, latency",1.9999,core cycles,,,1.296
+scalar,"fp16 fma(x, y, -0.5), throughput",0.30607,core cycles a SIMD group,,,1.296
+scalar,"fp16 fma(x, y, -0.5), latency",2,core cycles,,,1.296
+scalar,"half2 fma(x, y, -0.5), throughput",0.54004,core cycles a SIMD group,,,1.296
+scalar,"half2 fma(x, y, -0.5), latency",2,core cycles,,,1.296
+scalar,"half4 fma(x, y, -0.5), throughput",1.104,core cycles a SIMD group,,,1.296
+scalar,"half4 fma(x, y, -0.5), latency",4.4998,core cycles,,,1.296
+scalar,"fp32 -> fp16 -> fp32, + y, throughput",0.72151,core cycles a SIMD group,,,1.296
+scalar,"fp32 -> fp16 -> fp32, + y, latency",4.0003,core cycles,,,1.296
+scalar,"u32 x + y, throughput",0.27715,core cycles a SIMD group,,,1.296
+scalar,"u32 x + y, latency",nan,core cycles,,,1.296
+scalar,"u32 x * y, throughput",1.1322,core cycles a SIMD group,,,1.296
+scalar,"u32 x * y, latency",2.9999,core cycles,,,1.296
+scalar,"u32 x * y + 3, throughput",1.1339,core cycles a SIMD group,,,1.296
+scalar,"u32 x * y + 3, latency",3.0005,core cycles,,,1.296
+scalar,"u32 mulhi(x, y) + y, throughput",2.215,core cycles a SIMD group,,,1.296
+scalar,"u32 mulhi(x, y) + y, latency",7.0002,core cycles,,,1.296
+scalar,"u32 (x >> 3) + y, throughput",1.075,core cycles a SIMD group,,,1.296
+scalar,"u32 (x >> 3) + y, latency",5.0006,core cycles,,,1.296
+scalar,"u32 (x << 5) + y, throughput",0.61071,core cycles a SIMD group,,,1.296
+scalar,"u32 (x << 5) + y, latency",6.3007,core cycles,,,1.296
+scalar,"u32 (x & y) + y, throughput",0.54172,core cycles a SIMD group,,,1.296
+scalar,"u32 (x & y) + y, latency",3.9999,core cycles,,,1.296
+scalar,"u32 (x | y) + y, throughput",0.54847,core cycles a SIMD group,,,1.296
+scalar,"u32 (x | y) + y, latency",4.0008,core cycles,,,1.296
+scalar,"u32 (x ^ y) + y, throughput",0.54404,core cycles a SIMD group,,,1.296
+scalar,"u32 (x ^ y) + y, latency",3.9996,core cycles,,,1.296
+scalar,"u32 (x >> (y & 31)) + y, throughput",1.2391,core cycles a SIMD group,,,1.296
+scalar,"u32 (x >> (y & 31)) + y, latency",4.9998,core cycles,,,1.296
+scalar,"u32 extract_bits(x, 5, 6) + y, throughput",1.0347,core cycles a SIMD group,,,1.296
+scalar,"u32 extract_bits(x, 5, 6) + y, latency",5.0004,core cycles,,,1.296
+scalar,"u32 min(x, y) + y, throughput",0.58591,core cycles a SIMD group,,,1.296
+scalar,"u32 min(x, y) + y, latency",4,core cycles,,,1.296
+scalar,"u32 select(x, y, x > y) + 1, throughput",0.59674,core cycles a SIMD group,,,1.296
+scalar,"u32 select(x, y, x > y) + 1, latency",4.0001,core cycles,,,1.296
+scalar,"u32 -> fp32 -> u32, + y, throughput",2.2035,core cycles a SIMD group,,,1.296
+scalar,"u32 -> fp32 -> u32, + y, latency",8.2996,core cycles,,,1.296
+scalar,"u32 & 2047 -> fp16 -> u32, + y, throughput",2.326,core cycles a SIMD group,,,1.296
+scalar,"u32 & 2047 -> fp16 -> u32, + y, latency",10.3,core cycles,,,1.296
+scalar,"4 bytes -> float4 x 0.5 -> 4 bytes, + y, throughput",19.079,core cycles a SIMD group,,,1.296
+scalar,"4 bytes -> float4 x 0.5 -> 4 bytes, + y, latency",35.005,core cycles,,,1.296
+scalar,"u32 x + 2048 y, throughput",1.1294,core cycles a SIMD group,,,1.296
+scalar,"u32 x + 2048 y, latency",nan,core cycles,,,1.296
+scalar,"u64 x + y, throughput",1.2057,core cycles a SIMD group,,,1.296
+scalar,"u64 x + y, latency",nan,core cycles,,,1.296
+scalar,"u64 x * y, throughput",4.0261,core cycles a SIMD group,,,1.296
+scalar,"u64 x * y, latency",10.401,core cycles,,,1.296
+scalar,"u64 x + 2048 y (y 32-bit), throughput",3.5697,core cycles a SIMD group,,,1.296
+scalar,"u64 x + 2048 y (y 32-bit), latency",nan,core cycles,,,1.296
+decode,"multiply-adds alone, 8 a word, with fma",0.28933,core cycles a weight,,,1.296
+decode,"multiply-adds alone, 4 a word, with fma",0.4,core cycles a weight,,,1.296
+decode,"multiply-adds alone, 16 a word, with fma",0.26872,core cycles a weight,,,1.296
+decode,"4-bit, shift, mask, convert, 8 a word, with fma",1.8402,core cycles a weight,,,1.296
+decode,"4-bit, magic half: or 0x6400, subtract, 8 a word, with fma",0.94111,core cycles a weight,,,1.296
+decode,"4-bit, extract_bits, 8 a word, with fma",1.8396,core cycles a weight,,,1.296
+decode,"8-bit, as_type<char4>, 4 a word, with fma",1.4844,core cycles a weight,,,1.296
+decode,"8-bit, signed shifts, 4 a word, with fma",2.2489,core cycles a weight,,,1.296
+decode,"2-bit, shift, mask, convert, 16 a word, with fma",1.9348,core cycles a weight,,,1.296
+decode,"6-bit from 4 + 2 bits of two words, 8 a word, with fma",2.61,core cycles a weight,,,1.296
+decode,"fp4 e2m1, table in constant memory, 8 a word, with fma",1.1453,core cycles a weight,,,1.296
+decode,"fp4 e2m1, table in threadgroup memory, 8 a word, with fma",1.0264,core cycles a weight,,,1.296
+decode,"fp4 e2m1, bits into a half, scale, 8 a word, with fma",2.6702,core cycles a weight,,,1.296
+threadgroup memory,"read uint, lanes adjacent, threadgroups 1",28.646,bytes a core cycle,28.644,28.944,1.296
+threadgroup memory,"read uint, lanes adjacent, threadgroups 2",56.991,bytes a core cycle,56.928,57.089,1.296
+threadgroup memory,"read uint, lanes adjacent, threadgroups 4",77.254,bytes a core cycle,77.227,77.27,1.296
+threadgroup memory,"read uint2, adjacent, threadgroups 1",49.648,bytes a core cycle,49.648,49.649,1.296
+threadgroup memory,"read uint2, adjacent, threadgroups 2",98.403,bytes a core cycle,98.221,98.585,1.296
+threadgroup memory,"read uint2, adjacent, threadgroups 4",116.52,bytes a core cycle,116.02,116.68,1.296
+threadgroup memory,"read uint4, adjacent, threadgroups 1",74.686,bytes a core cycle,74.622,74.797,1.296
+threadgroup memory,"read uint4, adjacent, threadgroups 2",128,bytes a core cycle,127.99,128,1.296
+threadgroup memory,"read uint4, adjacent, threadgroups 4",94.385,bytes a core cycle,94.16,94.839,1.296
+threadgroup memory,"write uint, adjacent, threadgroups 1",29.838,bytes a core cycle,29.465,29.975,1.296
+threadgroup memory,"write uint, adjacent, threadgroups 2",57.297,bytes a core cycle,56.904,57.573,1.296
+threadgroup memory,"write uint, adjacent, threadgroups 4",70.872,bytes a core cycle,70.82,70.92,1.296
+threadgroup memory,"write uint2, adjacent, threadgroups 1",48.491,bytes a core cycle,48.483,48.509,1.296
+threadgroup memory,"write uint2, adjacent, threadgroups 2",87.5,bytes a core cycle,87.324,87.523,1.296
+threadgroup memory,"write uint2, adjacent, threadgroups 4",114.35,bytes a core cycle,114.32,114.38,1.296
+threadgroup memory,"write uint4, adjacent, threadgroups 1",72.686,bytes a core cycle,72.665,72.84,1.296
+threadgroup memory,"write uint4, adjacent, threadgroups 2",111.75,bytes a core cycle,109.5,112.53,1.296
+threadgroup memory,"write uint4, adjacent, threadgroups 4",96.139,bytes a core cycle,95.954,96.965,1.296
+threadgroup memory,"read uint, stride 2 words, threadgroups 1",28.444,bytes a core cycle,28.443,28.445,1.296
+threadgroup memory,"read uint, stride 2 words, threadgroups 2",56.625,bytes a core cycle,56.413,56.832,1.296
+threadgroup memory,"read uint, stride 2 words, threadgroups 4",78.226,bytes a core cycle,78.163,78.246,1.296
+threadgroup memory,"read uint, stride 3, threadgroups 1",29.899,bytes a core cycle,29.894,29.905,1.296
+threadgroup memory,"read uint, stride 3, threadgroups 2",59.598,bytes a core cycle,58.393,60.017,1.296
+threadgroup memory,"read uint, stride 3, threadgroups 4",79.755,bytes a core cycle,79.716,79.886,1.296
+threadgroup memory,"read uint, stride 4, threadgroups 1",27.864,bytes a core cycle,27.863,27.875,1.296
+threadgroup memory,"read uint, stride 4, threadgroups 2",55,bytes a core cycle,54.955,55.457,1.296
+threadgroup memory,"read uint, stride 4, threadgroups 4",77.285,bytes a core cycle,77.277,77.311,1.296
+threadgroup memory,"read uint, stride 8, threadgroups 1",25.128,bytes a core cycle,25.128,25.129,1.296
+threadgroup memory,"read uint, stride 8, threadgroups 2",49.649,bytes a core cycle,49.647,49.651,1.296
+threadgroup memory,"read uint, stride 8, threadgroups 4",71.676,bytes a core cycle,71.67,71.791,1.296
+threadgroup memory,"read uint, stride 16, threadgroups 1",20.998,bytes a core cycle,20.996,21.006,1.296
+threadgroup memory,"read uint, stride 16, threadgroups 2",32.601,bytes a core cycle,32.39,33.048,1.296
+threadgroup memory,"read uint, stride 16, threadgroups 4",29.502,bytes a core cycle,29.136,29.661,1.296
+threadgroup memory,"read uint, stride 32, threadgroups 1",15.814,bytes a core cycle,15.814,15.815,1.296
+threadgroup memory,"read uint, stride 32, threadgroups 2",16.479,bytes a core cycle,14.469,17.84,1.296
+threadgroup memory,"read uint, stride 32, threadgroups 4",21.699,bytes a core cycle,19.406,22.217,1.296
+threadgroup memory,"read uint, stride 33, threadgroups 1",29.899,bytes a core cycle,29.885,29.901,1.296
+threadgroup memory,"read uint, stride 33, threadgroups 2",59.551,bytes a core cycle,58.703,59.871,1.296
+threadgroup memory,"read uint, stride 33, threadgroups 4",79.757,bytes a core cycle,79.742,79.856,1.296
+threadgroup memory phase,"in step, 4 KB, threadgroups 2",115.66,bytes a core cycle,115.61,115.76,1.296
+threadgroup memory phase,"in step, 4 KB, threadgroups 3",110.06,bytes a core cycle,109.57,110.78,1.296
+threadgroup memory phase,"in step, 4 KB, threadgroups 4",112.87,bytes a core cycle,112.5,113.3,1.296
+threadgroup memory phase,"in step, 2 KB, threadgroups 2",115.7,bytes a core cycle,115.64,115.74,1.296
+threadgroup memory phase,"in step, 2 KB, threadgroups 3",110.93,bytes a core cycle,109.99,111.78,1.296
+threadgroup memory phase,"in step, 2 KB, threadgroups 4",113.66,bytes a core cycle,113.29,114.13,1.296
+threadgroup memory phase,"staggered, 4 KB, threadgroups 2",115.67,bytes a core cycle,115.66,115.71,1.296
+threadgroup memory phase,"staggered, 4 KB, threadgroups 3",110.54,bytes a core cycle,110.46,111.91,1.296
+threadgroup memory phase,"staggered, 4 KB, threadgroups 4",112.54,bytes a core cycle,112.39,114.32,1.296
+threadgroup memory phase,"staggered, 2 KB, threadgroups 2",115.74,bytes a core cycle,115.62,115.75,1.296
+threadgroup memory phase,"staggered, 2 KB, threadgroups 3",110.91,bytes a core cycle,109.58,112.04,1.296
+threadgroup memory phase,"staggered, 2 KB, threadgroups 4",114.08,bytes a core cycle,113.29,114.68,1.296
+barrier,"work 0, threadgroups 1, without",-6.4928e-07,core cycles a step,-2.2536e-06,6.5108e-07,1.296
+barrier,"work 0, threadgroups 1, with",67.001,core cycles a step,66.999,67.003,1.296
+barrier,"work 0, threadgroups 2, without",6.3849e-07,core cycles a step,-3.2212e-06,2.8957e-06,1.296
+barrier,"work 0, threadgroups 2, with",66.999,core cycles a step,66.996,67.001,1.296
+barrier,"work 0, threadgroups 4, without",-3.2374e-07,core cycles a step,-3.2194e-06,-5.3957e-09,1.296
+barrier,"work 0, threadgroups 4, with",67.001,core cycles a step,67,67.002,1.296
+barrier,"work 4, threadgroups 1, without",42.063,core cycles a step,42.062,42.064,1.296
+barrier,"work 4, threadgroups 1, with",73,core cycles a step,72.999,73.001,1.296
+barrier,"work 4, threadgroups 2, without",42,core cycles a step,41.801,42.302,1.296
+barrier,"work 4, threadgroups 2, with",73.001,core cycles a step,72.997,73.004,1.296
+barrier,"work 4, threadgroups 4, without",41.899,core cycles a step,41.85,41.997,1.296
+barrier,"work 4, threadgroups 4, with",73,core cycles a step,72.998,73.003,1.296
+barrier,"work 8, threadgroups 1, without",50.063,core cycles a step,50.06,50.065,1.296
+barrier,"work 8, threadgroups 1, with",81.004,core cycles a step,81.001,81.008,1.296
+barrier,"work 8, threadgroups 2, without",54.002,core cycles a step,53.998,54.003,1.296
+barrier,"work 8, threadgroups 2, with",81.003,core cycles a step,81.001,81.004,1.296
+barrier,"work 8, threadgroups 4, without",62.432,core cycles a step,62.417,62.434,1.296
+barrier,"work 8, threadgroups 4, with",99.418,core cycles a step,99.414,99.42,1.296
+barrier,"work 16, threadgroups 1, without",66.063,core cycles a step,66.061,66.069,1.296
+barrier,"work 16, threadgroups 1, with",97.001,core cycles a step,96.997,97.003,1.296
+barrier,"work 16, threadgroups 2, without",68.001,core cycles a step,67.999,68.002,1.296
+barrier,"work 16, threadgroups 2, with",115,core cycles a step,115,115,1.296
+barrier,"work 16, threadgroups 4, without",102.71,core cycles a step,100.97,103.08,1.296
+barrier,"work 16, threadgroups 4, with",124,core cycles a step,124,124,1.296
+barrier,"work 32, threadgroups 1, without",98.063,core cycles a step,98.059,98.065,1.296
+barrier,"work 32, threadgroups 1, with",129,core cycles a step,128.99,129,1.296
+barrier,"work 32, threadgroups 2, without",108.2,core cycles a step,108.2,108.2,1.296
+barrier,"work 32, threadgroups 2, with",138,core cycles a step,137.99,138.01,1.296
+barrier,"work 32, threadgroups 4, without",140.99,core cycles a step,140.93,141.05,1.296
+barrier,"work 32, threadgroups 4, with",188.22,core cycles a step,188.22,188.22,1.296
+barrier,"work 64, threadgroups 1, without",162.06,core cycles a step,162.06,162.07,1.296
+barrier,"work 64, threadgroups 1, with",193,core cycles a step,192.99,193,1.296
+barrier,"work 64, threadgroups 2, without",178.67,core cycles a step,178.66,178.67,1.296
+barrier,"work 64, threadgroups 2, with",254.01,core cycles a step,253.99,254.01,1.296
+barrier,"work 64, threadgroups 4, without",271.74,core cycles a step,271.52,271.81,1.296
+barrier,"work 64, threadgroups 4, with",310.41,core cycles a step,310.4,310.42,1.296
+exchange,"64 threads, threadgroups 1",158.5,core cycles a step,158.5,158.51,1.296
+exchange,"64 threads, threadgroups 2",158.5,core cycles a step,158.5,158.51,1.296
+exchange,"64 threads, threadgroups 4",158.5,core cycles a step,158.48,158.51,1.296
+exchange,"128 threads, threadgroups 1",158.5,core cycles a step,158.5,158.51,1.296
+exchange,"128 threads, threadgroups 2",158.51,core cycles a step,158.49,158.54,1.296
+exchange,"128 threads, threadgroups 4",163.01,core cycles a step,162.48,163.12,1.296
+exchange,"256 threads, threadgroups 1",170.5,core cycles a step,170.5,170.51,1.296
+exchange,"256 threads, threadgroups 2",173.47,core cycles a step,170.99,174.59,1.296
+exchange,"256 threads, threadgroups 4",184.18,core cycles a step,183.99,184.45,1.296
+reduction,"simd_sum, threadgroups 1",69.208,core cycles a step,62.079,69.984,1.296
+reduction,"simd_sum, threadgroups 4",105.11,core cycles a step,105.09,105.12,1.296
+reduction,"5 simd_shuffle_xor and adds, threadgroups 1",89.529,core cycles a step,89.483,93.993,1.296
+reduction,"5 simd_shuffle_xor and adds, threadgroups 4",135.61,core cycles a step,132.54,137.5,1.296
+reduction,"threadgroup: simd_sum, memory, 2 barriers, threadgroups 1",207,core cycles a step,207,207,1.296
+reduction,"threadgroup: simd_sum, memory, 2 barriers, threadgroups 4",266.49,core cycles a step,266.49,266.5,1.296
+reduction,"device atomic add of a SIMD group's sum, threadgroups 1",576.07,core cycles a step,574.82,583.05,1.296
+reduction,"device atomic add of a SIMD group's sum, threadgroups 4",751.69,core cycles a step,750.05,753.31,1.296
+clock,"matrix products at the end",2.5947,T fp32 FMA a second,,,1.296
+clock,"nominal GHz",1.296,GHz,,,1.015
+clock,"matrix products at the start",2.0225,T fp32 FMA a second,,,1.015
+bandwidth,"shared read 2 KB",1362.2,GB/s,1221.5,1435.9,1.083
+bandwidth,"shared read 4 KB",1139.5,GB/s,1117.5,1339,0.9911
+bandwidth,"shared read 8 KB",1323.8,GB/s,1317.7,1327.7,0.9762
+bandwidth,"shared read 16 KB",1005.9,GB/s,987.95,1011.5,0.9671
+bandwidth,"shared read 32 KB",643.54,GB/s,567.44,671.56,0.9466
+bandwidth,"shared read 64 KB",514.38,GB/s,457.75,543.33,0.8867
+bandwidth,"shared read 128 KB",495.38,GB/s,438.78,500.37,0.8849
+bandwidth,"private read 128 KB",1313.2,GB/s,1266.8,1651,0.9925
+bandwidth,"private write 128 KB",1268.6,GB/s,1236.9,1277.9,1.287
+bandwidth,"shared read 256 KB",670.13,GB/s,667.82,674.81,1.296
+bandwidth,"private read 256 KB",1877.2,GB/s,1873.9,1885.8,1.296
+bandwidth,"private write 256 KB",1276.8,GB/s,1276.7,1277.1,1.296
+bandwidth,"shared read 512 KB",657.09,GB/s,654.44,657.83,1.296
+bandwidth,"private read 512 KB",663.88,GB/s,661.78,665.1,1.296
+bandwidth,"private write 512 KB",1272.5,GB/s,1266.6,1274.7,1.296
+bandwidth,"shared read 1 MB",617.8,GB/s,616.83,620.68,1.296
+bandwidth,"private read 1 MB",652.78,GB/s,650.9,653.23,1.296
+bandwidth,"private write 1 MB",655.32,GB/s,653.57,657.14,1.296
+bandwidth,"shared read 2 MB",583.16,GB/s,580.6,584.28,1.296
+bandwidth,"private read 2 MB",377.85,GB/s,377.57,378.39,1.296
+bandwidth,"private write 2 MB",471.88,GB/s,462.4,485.2,1.296
+bandwidth,"shared read 4 MB",528.73,GB/s,525.86,530.61,1.296
+bandwidth,"private read 4 MB",371.59,GB/s,371.2,371.94,1.296
+bandwidth,"private write 4 MB",222.66,GB/s,222.42,222.99,1.296
+bandwidth,"shared read 8 MB",446.96,GB/s,441.49,449.44,1.296
+bandwidth,"private read 8 MB",363.2,GB/s,363.01,363.36,1.296
+bandwidth,"private write 8 MB",221.09,GB/s,220.91,221.42,1.296
+bandwidth,"shared read 12 MB",400.84,GB/s,399.28,403.9,1.296
+bandwidth,"private read 12 MB",361.38,GB/s,361.21,361.65,1.296
+bandwidth,"private write 12 MB",214.74,GB/s,213.52,222.53,1.296
+bandwidth,"shared read 16 MB",388.77,GB/s,384.64,392.85,1.296
+bandwidth,"private read 16 MB",357.33,GB/s,356.7,357.66,1.296
+bandwidth,"private write 16 MB",223.55,GB/s,223.31,223.84,1.296
+bandwidth,"shared read 20 MB",380.11,GB/s,378.71,383.32,1.296
+bandwidth,"private read 20 MB",302.52,GB/s,301.19,305.16,1.296
+bandwidth,"private write 20 MB",195.03,GB/s,190.03,196.16,1.296
+bandwidth,"shared read 24 MB",333.47,GB/s,332.62,338.15,1.296
+bandwidth,"private read 24 MB",236.08,GB/s,235.64,237.77,1.296
+bandwidth,"private write 24 MB",196.44,GB/s,193.72,200.48,1.296
+bandwidth,"shared read 28 MB",290.94,GB/s,289.45,296.51,1.296
+bandwidth,"private read 28 MB",205.42,GB/s,204.98,205.79,1.296
+bandwidth,"private write 28 MB",221.69,GB/s,221.59,221.93,1.296
+bandwidth,"shared read 32 MB",262.14,GB/s,257.08,263.79,1.296
+bandwidth,"private read 32 MB",198.29,GB/s,197.94,198.63,1.296
+bandwidth,"private write 32 MB",219.19,GB/s,218.92,219.49,1.296
+bandwidth,"shared read 40 MB",205.9,GB/s,203.85,208.03,1.296
+bandwidth,"private read 40 MB",180.42,GB/s,180.27,181.18,1.296
+bandwidth,"private write 40 MB",215.07,GB/s,213.49,215.92,1.296
+bandwidth,"shared read 48 MB",187.69,GB/s,187.29,189.85,1.296
+bandwidth,"private read 48 MB",179.01,GB/s,178.82,179.66,1.296
+bandwidth,"private write 48 MB",216.6,GB/s,213.13,216.61,1.296
+bandwidth,"shared read 64 MB",181.85,GB/s,181.64,182.55,1.296
+bandwidth,"private read 64 MB",176.33,GB/s,175.62,176.85,1.296
+bandwidth,"private write 64 MB",214.56,GB/s,212.43,214.81,1.296
+bandwidth,"private read 128 MB",171.59,GB/s,171.2,172.38,1.296
+bandwidth,"private write 128 MB",210.21,GB/s,208.01,211.35,1.296
+bandwidth,"private read 256 MB",170.45,GB/s,169.7,171.11,1.296
+bandwidth,"private write 256 MB",205.86,GB/s,201.27,207.41,1.296
+bandwidth,"private read 512 MB",170.25,GB/s,169.36,171.19,1.293
+bandwidth,"private write 512 MB",194.46,GB/s,193.95,196.07,1.296
+bandwidth,"cold read 64 MB",164.43,GB/s,163.88,167.2,1.296
+bandwidth,"cold write 64 MB",200.1,GB/s,198.84,201.83,1.296
+bandwidth,"cold read 256 MB",168.71,GB/s,168.24,170.12,1.296
+bandwidth,"cold write 256 MB",201.51,GB/s,200.7,204.62,1.296
+bandwidth,"cold read 512 MB",169.95,GB/s,168.25,170.93,1.296
+bandwidth,"cold write 512 MB",195.93,GB/s,195.15,200.83,1.296
+latency,"1 chain 128 B, 4 KB",36.75,ns,36.745,36.754,1.296
+latency,"1 a core 64 B, 4 KB",36.747,ns,36.744,36.749,1.296
+latency,"1 chain 128 B, 8 KB",36.748,ns,36.746,36.75,1.296
+latency,"1 a core 128 B, 8 KB",36.747,ns,36.747,36.749,1.296
+latency,"1 a core 64 B, 8 KB",36.747,ns,36.747,36.751,1.296
+latency,"1 a core 128 B in pages, 8 KB",36.749,ns,36.747,36.751,1.296
+latency,"1 chain 128 B, 16 KB",36.747,ns,36.737,36.749,1.296
+latency,"1 a core 128 B, 16 KB",36.748,ns,36.747,36.749,1.296
+latency,"1 a core 64 B, 16 KB",36.746,ns,36.744,36.746,1.296
+latency,"1 a core 256 B, 16 KB",36.748,ns,36.747,36.749,1.296
+latency,"1 a core 128 B in pages, 16 KB",36.747,ns,36.744,36.751,1.296
+latency,"1 chain 128 B, 32 KB",69.928,ns,69.918,69.936,1.296
+latency,"1 a core 128 B, 32 KB",36.748,ns,36.746,36.75,1.296
+latency,"1 a core 64 B, 32 KB",36.743,ns,36.741,36.747,1.296
+latency,"1 a core 256 B, 32 KB",36.748,ns,36.746,36.749,1.296
+latency,"1 a core 128 B in pages, 32 KB",36.748,ns,36.747,36.748,1.296
+latency,"1 chain 128 B, 64 KB",69.939,ns,69.928,69.943,1.296
+latency,"1 a core 128 B, 64 KB",36.742,ns,36.737,36.748,1.296
+latency,"1 a core 64 B, 64 KB",36.748,ns,36.74,36.749,1.296
+latency,"1 a core 256 B, 64 KB",36.747,ns,36.746,36.749,1.296
+latency,"1 a core 128 B in pages, 64 KB",36.748,ns,36.747,36.754,1.296
+latency,"1 chain 128 B, 128 KB",69.926,ns,69.91,69.931,1.296
+latency,"1 a core 128 B, 128 KB",36.746,ns,36.743,36.75,1.296
+latency,"1 a core 64 B, 128 KB",36.742,ns,36.701,36.753,1.296
+latency,"1 a core 256 B, 128 KB",36.748,ns,36.746,36.75,1.296
+latency,"1 a core 128 B in pages, 128 KB",36.751,ns,36.747,36.752,1.296
+latency,"1 chain 128 B, 256 KB",69.923,ns,69.842,69.995,1.296
+latency,"1 a core 128 B, 256 KB",36.748,ns,36.745,36.751,1.296
+latency,"1 a core 64 B, 256 KB",76.113,ns,76.111,76.12,1.296
+latency,"1 a core 256 B, 256 KB",36.749,ns,36.748,36.75,1.296
+latency,"1 a core 128 B in pages, 256 KB",36.749,ns,36.748,36.756,1.296
+latency,"1 chain 128 B, 512 KB",92.902,ns,92.788,92.929,1.296
+latency,"1 a core 128 B, 512 KB",76.105,ns,76.095,76.122,1.296
+latency,"1 a core 64 B, 512 KB",76.102,ns,76.095,76.114,1.296
+latency,"1 a core 256 B, 512 KB",36.748,ns,36.744,36.753,1.296
+latency,"1 a core 128 B in pages, 512 KB",76.112,ns,76.099,76.113,1.296
+latency,"1 chain 128 B, 1 MB",192.87,ns,192.42,192.97,1.296
+latency,"1 a core 128 B, 1 MB",76.107,ns,76.106,76.111,1.296
+latency,"1 a core 64 B, 1 MB",76.096,ns,76.043,76.11,1.296
+latency,"1 a core 256 B, 1 MB",76.114,ns,76.109,76.12,1.296
+latency,"1 a core 128 B in pages, 1 MB",76.112,ns,76.087,76.116,1.296
+latency,"1 chain 128 B, 2 MB",262.76,ns,261.53,270.03,1.296
+latency,"1 a core 128 B, 2 MB",76.126,ns,76.11,76.173,1.296
+latency,"1 a core 64 B, 2 MB",182.81,ns,182.78,182.88,1.296
+latency,"1 a core 256 B, 2 MB",76.114,ns,76.11,76.117,1.296
+latency,"1 a core 128 B in pages, 2 MB",76.065,ns,75.901,76.119,1.296
+latency,"1 chain 128 B, 4 MB",270.48,ns,262.78,290.06,1.296
+latency,"1 a core 128 B, 4 MB",182.07,ns,181.98,182.15,1.296
+latency,"1 a core 64 B, 4 MB",177.26,ns,176.28,182.67,1.296
+latency,"1 a core 256 B, 4 MB",98.699,ns,98.377,99.227,1.296
+latency,"1 a core 128 B in pages, 4 MB",182.19,ns,182.06,182.43,1.296
+latency,"1 chain 128 B, 8 MB",340.63,ns,334.92,344.01,1.296
+latency,"1 a core 128 B, 8 MB",191.56,ns,188.62,193.13,1.296
+latency,"1 a core 64 B, 8 MB",188.87,ns,183.32,193.58,1.296
+latency,"1 a core 256 B, 8 MB",181.97,ns,181.91,182.04,1.296
+latency,"1 a core 128 B in pages, 8 MB",190.6,ns,189.65,190.89,1.296
+latency,"1 chain 128 B, 16 MB",345.46,ns,344.95,345.65,1.296
+latency,"1 a core 128 B, 16 MB",223.03,ns,221.22,225.78,1.296
+latency,"1 a core 64 B, 16 MB",226.83,ns,223.77,229,1.296
+latency,"1 a core 256 B, 16 MB",188.33,ns,186.03,189.4,1.296
+latency,"1 a core 128 B in pages, 16 MB",217.17,ns,216.59,218.64,1.296
+latency,"1 chain 128 B, 32 MB",349.64,ns,348.91,350.28,1.296
+latency,"1 a core 128 B, 32 MB",256.75,ns,249.52,257.67,1.296
+latency,"1 a core 64 B, 32 MB",255.87,ns,248.75,256.63,1.296
+latency,"1 a core 256 B, 32 MB",215.69,ns,211.46,222.27,1.296
+latency,"1 a core 128 B in pages, 32 MB",254.2,ns,248.11,255.6,1.296
+latency,"1 chain 128 B, 64 MB",439.64,ns,437.86,444.82,1.296
+latency,"1 a core 128 B, 64 MB",259.43,ns,252.65,260.04,1.296
+latency,"1 a core 64 B, 64 MB",259.72,ns,258.93,260.04,1.296
+latency,"1 a core 256 B, 64 MB",258.83,ns,254.05,259.45,1.296
+latency,"1 a core 128 B in pages, 64 MB",254.86,ns,249.5,255.02,1.296
+latency,"1 chain 128 B, 128 MB",491.18,ns,488.55,493.7,1.296
+latency,"1 a core 128 B, 128 MB",310.5,ns,309.91,312.51,1.296
+latency,"1 a core 64 B, 128 MB",310.4,ns,310.26,310.67,1.296
+latency,"1 a core 256 B, 128 MB",310.56,ns,301.04,311.55,1.296
+latency,"1 a core 128 B in pages, 128 MB",254.41,ns,248.49,254.76,1.296
+latency,"1 chain 128 B, 256 MB",504.63,ns,474.44,507.92,1.296
+latency,"1 a core 128 B, 256 MB",336.91,ns,336.38,337.51,1.296
+latency,"1 a core 64 B, 256 MB",336.75,ns,324.99,338.9,1.296
+latency,"1 a core 256 B, 256 MB",336.56,ns,335.59,337.02,1.296
+latency,"1 a core 128 B in pages, 256 MB",255.54,ns,255.33,256.32,1.296
+latency,"1 chain 128 B, 512 MB",487.06,ns,484.65,521.01,1.291
+latency,"1 a core 128 B, 512 MB",350.63,ns,350.04,350.82,1.296
+latency,"1 a core 64 B, 512 MB",338.9,ns,337.34,341.9,1.296
+latency,"1 a core 256 B, 512 MB",350.71,ns,349.59,350.95,1.296
+latency,"1 a core 128 B in pages, 512 MB",255.16,ns,255.05,255.48,1.296
+dram,"1 SIMD groups a core, 1 loads in flight, 16 B",22.486,GB/s,22.446,22.492,1.296
+dram,"1 SIMD groups a core, 2 loads in flight, 16 B",39.541,GB/s,39.477,39.606,1.296
+dram,"1 SIMD groups a core, 4 loads in flight, 16 B",74.472,GB/s,74.124,74.514,1.296
+dram,"1 SIMD groups a core, 8 loads in flight, 16 B",123.34,GB/s,122.1,123.5,1.296
+dram,"2 SIMD groups a core, 1 loads in flight, 16 B",45.518,GB/s,45.393,45.627,1.296
+dram,"2 SIMD groups a core, 2 loads in flight, 16 B",78.727,GB/s,78.543,78.801,1.296
+dram,"2 SIMD groups a core, 4 loads in flight, 16 B",130.83,GB/s,130.48,131.17,1.296
+dram,"2 SIMD groups a core, 8 loads in flight, 16 B",176.69,GB/s,174.17,180.04,1.296
+dram,"4 SIMD groups a core, 1 loads in flight, 16 B",87.28,GB/s,87.161,87.725,1.296
+dram,"4 SIMD groups a core, 2 loads in flight, 16 B",135.64,GB/s,134.1,136.68,1.296
+dram,"4 SIMD groups a core, 4 loads in flight, 16 B",174.75,GB/s,174.61,175.53,1.296
+dram,"4 SIMD groups a core, 8 loads in flight, 16 B",176.97,GB/s,175.16,178.32,1.296
+dram,"8 SIMD groups a core, 1 loads in flight, 16 B",87.406,GB/s,86.775,87.567,1.296
+dram,"8 SIMD groups a core, 2 loads in flight, 16 B",158.72,GB/s,158.23,158.93,1.296
+dram,"8 SIMD groups a core, 4 loads in flight, 16 B",172.01,GB/s,170.91,172.98,1.296
+dram,"8 SIMD groups a core, 8 loads in flight, 16 B",172.52,GB/s,171.33,173.37,1.296
+dram,"16 SIMD groups a core, 1 loads in flight, 16 B",88.916,GB/s,87.524,89.759,1.296
+dram,"16 SIMD groups a core, 2 loads in flight, 16 B",138.43,GB/s,138,139.11,1.296
+dram,"16 SIMD groups a core, 4 loads in flight, 16 B",170.34,GB/s,169.75,170.65,1.296
+dram,"16 SIMD groups a core, 8 loads in flight, 16 B",173.4,GB/s,173.27,174.55,1.296
+dram,"32 SIMD groups a core, 1 loads in flight, 16 B",88.618,GB/s,88.359,90.045,1.296
+dram,"32 SIMD groups a core, 2 loads in flight, 16 B",133.36,GB/s,131.65,134.78,1.296
+dram,"32 SIMD groups a core, 4 loads in flight, 16 B",171.17,GB/s,170.76,172.34,1.296
+dram,"32 SIMD groups a core, 8 loads in flight, 16 B",171.26,GB/s,169.06,172.36,1.296
+dram,"16 SIMD groups, 1 loads in flight, 4 B",44.159,GB/s,44.098,44.238,1.296
+dram,"16 SIMD groups, 4 loads in flight, 4 B",83.257,GB/s,82.484,84.291,1.296
+dram,"16 SIMD groups, 1 loads in flight, 8 B",51.502,GB/s,50.652,53.681,1.296
+dram,"16 SIMD groups, 4 loads in flight, 8 B",115.83,GB/s,114.49,119.15,1.296
+dram,"16 SIMD groups, 1 loads in flight, 16 B",87.172,GB/s,86.736,88.017,1.296
+dram,"16 SIMD groups, 4 loads in flight, 16 B",169.02,GB/s,166.61,169.78,1.296
+dram,"random rows of 2048 B",166.72,GB/s,165.57,167.47,1.296
+dram,"random rows of 8192 B",170.14,GB/s,169.29,170.89,1.296
+dram,"random rows of 32768 B",171.65,GB/s,171.23,171.79,1.296
+gemv,"4-bit, shift, mask, convert, rows 1",119,GB/s,102.14,126.97,0.9095
+gemv,"4-bit, shift, mask, convert, rows 1, shared rows",739.79,us,594.58,740.33,0.7782
+gemv,"4-bit, shift, mask, convert, rows 2",93.708,GB/s,93.25,93.859,1.296
+gemv,"4-bit, shift, mask, convert, rows 2, shared rows",789.29,us,788.79,792.5,1.296
+gemv,"4-bit, shift, mask, convert, rows 4",21.326,GB/s,21.269,21.409,1.296
+gemv,"4-bit, shift, mask, convert, rows 4, shared rows",1555.9,us,1554.6,1557,1.296
+gemv,"4-bit, shift, mask, convert, rows 8",8.6926,GB/s,8.686,8.725,1.296
+gemv,"4-bit, shift, mask, convert, rows 8, shared rows",3312.7,us,3311.1,3316.5,1.296
+gemv,"4-bit, shift, mask, convert, rows 16",3.8797,GB/s,3.8733,3.8831,1.296
+gemv,"4-bit, shift, mask, convert, rows 16, shared rows",6843.1,us,6837.4,6858.2,1.296
+gemv,"4-bit, magic half, rows 1",69.677,GB/s,56.179,101.82,0.4859
+gemv,"4-bit, magic half, rows 1, shared rows",1083.9,us,1079.8,1130.6,0.4847
+gemv,"4-bit, magic half, rows 2",93.669,GB/s,93.524,93.839,1.296
+gemv,"4-bit, magic half, rows 2, shared rows",774.5,us,774.25,776.75,1.296
+gemv,"4-bit, magic half, rows 4",23.341,GB/s,23.329,23.36,1.296
+gemv,"4-bit, magic half, rows 4, shared rows",1549.4,us,1547.3,1552.8,1.296
+gemv,"4-bit, magic half, rows 8",8.7151,GB/s,8.709,8.7226,1.296
+gemv,"4-bit, magic half, rows 8, shared rows",3311.8,us,3310.1,3317.2,1.296
+gemv,"4-bit, magic half, rows 16",3.9269,GB/s,3.9233,3.9319,1.296
+gemv,"4-bit, magic half, rows 16, shared rows",6751.3,us,6720.1,6754.9,1.296
+gemv,"8-bit, as_type<char4>, rows 1",81.338,GB/s,60.216,99.044,0.5252
+gemv,"8-bit, as_type<char4>, rows 1, shared rows",877.79,us,821.42,882.38,0.4548
+gemv,"8-bit, as_type<char4>, rows 2",132.09,GB/s,124.87,132.26,1.296
+gemv,"8-bit, as_type<char4>, rows 2, shared rows",542.79,us,537.42,549.13,1.296
+gemv,"8-bit, as_type<char4>, rows 4",37.619,GB/s,37.367,37.687,1.296
+gemv,"8-bit, as_type<char4>, rows 4, shared rows",1004.3,us,1002,1040.6,1.296
+gemv,"8-bit, as_type<char4>, rows 8",15.434,GB/s,14.837,15.764,1.296
+gemv,"8-bit, as_type<char4>, rows 8, shared rows",1946,us,1944.6,1951.5,1.296
+gemv,"8-bit, as_type<char4>, rows 16",6.3237,GB/s,6.2093,6.4281,1.296
+gemv,"8-bit, as_type<char4>, rows 16, shared rows",4289.4,us,4225.5,4406.3,1.296
+clock,"matrix products at the end",2.2487,T fp32 FMA a second,,,1.296
+clock,"nominal GHz",1.296,GHz,,,0.9097
+clock,"matrix products at the start",1.7961,T fp32 FMA a second,,,0.9097
+tile,"products, fragments in registers",529.66,core cycles a threadgroup step,529.61,530.28,1.296
+tile,"products, fragments in registers, 4 threadgroups a core",535.58,core cycles a threadgroup step,535.23,536.52,1.296
+tile,"+ fragments loaded from threadgroup memory",591.97,core cycles a threadgroup step,591.79,592.15,1.296
+tile,"+ fragments loaded from threadgroup memory, 4 threadgroups a core",628.65,core cycles a threadgroup step,628.42,629,1.296
+tile,"+ stage written each step, 2 barriers",626.62,core cycles a threadgroup step,626.25,626.72,1.296
+tile,"+ stage written each step, 2 barriers, 4 threadgroups a core",719.79,core cycles a threadgroup step,719.57,720.28,1.296
+tile,"+ the stage's data loaded from memory (no decoding)",663.07,core cycles a threadgroup step,662.87,663.12,1.296
+tile,"+ the stage's data loaded from memory (no decoding), 4 threadgroups a core",786.22,core cycles a threadgroup step,785.99,786.42,1.296
+tile,"+ 4-bit decoding, magic half",698.99,core cycles a threadgroup step,698.95,699.23,1.296
+tile,"+ 4-bit decoding, magic half, 4 threadgroups a core",820.82,core cycles a threadgroup step,820.49,821.01,1.296
+tile,"+ 4-bit decoding, shift, mask, convert",724.63,core cycles a threadgroup step,724.48,724.81,1.296
+tile,"+ 4-bit decoding, shift, mask, convert, 4 threadgroups a core",844.37,core cycles a threadgroup step,843.56,844.77,1.296
+tile,"magic half, double stage, 1 barrier",829.74,core cycles a threadgroup step,829.24,830.33,1.296
+tile,"magic half, double stage, 1 barrier, 4 threadgroups a core",830.22,core cycles a threadgroup step,829.37,830.63,1.296
+tile,"shift-convert, double stage, 1 barrier",856.45,core cycles a threadgroup step,856.06,857.18,1.296
+tile,"shift-convert, double stage, 1 barrier, 4 threadgroups a core",855.95,core cycles a threadgroup step,855.41,856.17,1.296
+tile,"magic half, single stage, rows padded by 8 halfs",686.22,core cycles a threadgroup step,686.11,686.47,1.296
+tile,"magic half, single stage, rows padded by 8 halfs, 4 threadgroups a core",795,core cycles a threadgroup step,793.54,795.8,1.296
+tile,"magic half, double stage, rows padded by 8 halfs",811.46,core cycles a threadgroup step,811.28,811.73,1.296
+tile,"magic half, double stage, rows padded by 8 halfs, 4 threadgroups a core",811.87,core cycles a threadgroup step,811.34,813.17,1.296
+tile,"stage from registers, 2 barriers, rows padded by 8",620.65,core cycles a threadgroup step,620.52,620.83,1.296
+tile,"stage from registers, 2 barriers, rows padded by 8, 4 threadgroups a core",716.53,core cycles a threadgroup step,716.25,717.01,1.296
+tile occupancy,"single stage (magic half), 2 threadgroups a core",1109.5,core cycles a threadgroup step,1108.5,1112.8,1.296
+tile occupancy,"single stage (magic half), 3 threadgroups a core",918.56,core cycles a threadgroup step,917.38,919.11,1.296
+tile occupancy,"single stage (magic half), 4 threadgroups a core",820,core cycles a threadgroup step,819.76,820.6,1.296
+tile occupancy,"single stage (magic half), 5 threadgroups a core",761.62,core cycles a threadgroup step,761.15,761.71,1.296
+tile occupancy,"single stage (magic half), 6 threadgroups a core",727.18,core cycles a threadgroup step,727.04,727.5,1.296
+tile occupancy,"single stage (magic half), 8 threadgroups a core",699,core cycles a threadgroup step,698.75,699.28,1.296
+tile occupancy,"double stage (magic half), 2 threadgroups a core",1130.6,core cycles a threadgroup step,1130,1132.6,1.296
+tile occupancy,"double stage (magic half), 3 threadgroups a core",931.24,core cycles a threadgroup step,930.67,931.43,1.296
+tile occupancy,"double stage (magic half), 4 threadgroups a core",829.48,core cycles a threadgroup step,828.68,829.89,1.296
+mixed,"8 SIMD groups, 1 words, products alone",78.712,core cycles a SIMD group step,78.471,78.737,1.296
+mixed,"8 SIMD groups, 1 words, decoding alone",8.6962,core cycles a SIMD group step,8.6957,8.6969,1.296
+mixed,"8 SIMD groups, 1 words, beside",78.857,core cycles a SIMD group step,78.814,78.907,1.296
+mixed,"8 SIMD groups, 1 words, same step",84.295,core cycles a SIMD group step,84.287,84.315,1.296
+mixed,"8 SIMD groups, 1 words, a step ahead",77.516,core cycles a SIMD group step,77.364,77.535,1.296
+mixed,"8 SIMD groups, 2 words, products alone",74.151,core cycles a SIMD group step,74.132,74.183,1.296
+mixed,"8 SIMD groups, 2 words, decoding alone",16.295,core cycles a SIMD group step,16.287,16.298,1.296
+mixed,"8 SIMD groups, 2 words, beside",92.185,core cycles a SIMD group step,92.167,92.312,1.296
+mixed,"8 SIMD groups, 2 words, same step",86.632,core cycles a SIMD group step,86.553,86.805,1.296
+mixed,"8 SIMD groups, 2 words, a step ahead",88.36,core cycles a SIMD group step,88.288,88.411,1.296
+mixed,"8 SIMD groups, 4 words, products alone",81.099,core cycles a SIMD group step,81.011,81.128,1.296
+mixed,"8 SIMD groups, 4 words, decoding alone",29.446,core cycles a SIMD group step,29.426,29.459,1.296
+mixed,"8 SIMD groups, 4 words, beside",110.17,core cycles a SIMD group step,110.12,110.19,1.296
+mixed,"8 SIMD groups, 4 words, same step",92.882,core cycles a SIMD group step,92.77,92.966,1.296
+mixed,"8 SIMD groups, 4 words, a step ahead",100.47,core cycles a SIMD group step,100.4,100.5,1.296
+mixed,"16 SIMD groups, 1 words, products alone",68.53,core cycles a SIMD group step,68.484,68.673,1.296
+mixed,"16 SIMD groups, 1 words, decoding alone",6.9498,core cycles a SIMD group step,6.9491,6.9506,1.296
+mixed,"16 SIMD groups, 1 words, beside",74.786,core cycles a SIMD group step,74.734,74.901,1.296
+mixed,"16 SIMD groups, 1 words, same step",74.694,core cycles a SIMD group step,74.643,74.702,1.296
+mixed,"16 SIMD groups, 1 words, a step ahead",73.105,core cycles a SIMD group step,73.074,73.125,1.296
+mixed,"16 SIMD groups, 2 words, products alone",69.182,core cycles a SIMD group step,69.175,69.193,1.296
+mixed,"16 SIMD groups, 2 words, decoding alone",14.15,core cycles a SIMD group step,14.149,14.152,1.296
+mixed,"16 SIMD groups, 2 words, beside",82.905,core cycles a SIMD group step,82.885,82.936,1.296
+mixed,"16 SIMD groups, 2 words, same step",79.221,core cycles a SIMD group step,79.184,79.231,1.296
+mixed,"16 SIMD groups, 2 words, a step ahead",78.56,core cycles a SIMD group step,78.55,78.581,1.296
+mixed,"16 SIMD groups, 4 words, products alone",74.332,core cycles a SIMD group step,74.325,74.362,1.296
+mixed,"16 SIMD groups, 4 words, decoding alone",26.95,core cycles a SIMD group step,26.942,26.956,1.296
+mixed,"16 SIMD groups, 4 words, beside",100.06,core cycles a SIMD group step,100.04,100.07,1.296
+mixed,"16 SIMD groups, 4 words, same step",87.568,core cycles a SIMD group step,87.503,87.583,1.296
+mixed,"16 SIMD groups, 4 words, a step ahead",91.505,core cycles a SIMD group step,91.497,91.524,1.296
+mixed,"24 SIMD groups, 1 words, products alone",68.23,core cycles a SIMD group step,68.219,68.241,1.296
+mixed,"24 SIMD groups, 1 words, decoding alone",6.9173,core cycles a SIMD group step,6.9157,6.9181,1.296
+mixed,"24 SIMD groups, 1 words, beside",74.452,core cycles a SIMD group step,74.395,74.476,1.296
+mixed,"24 SIMD groups, 1 words, same step",74.517,core cycles a SIMD group step,74.512,74.541,1.296
+mixed,"24 SIMD groups, 1 words, a step ahead",72.897,core cycles a SIMD group step,72.884,72.903,1.296
+mixed,"24 SIMD groups, 2 words, products alone",69.117,core cycles a SIMD group step,69.109,69.126,1.296
+mixed,"24 SIMD groups, 2 words, decoding alone",14.087,core cycles a SIMD group step,14.084,14.089,1.296
+mixed,"24 SIMD groups, 2 words, beside",82.54,core cycles a SIMD group step,82.509,82.557,1.296
+mixed,"24 SIMD groups, 2 words, same step",78.939,core cycles a SIMD group step,78.933,78.973,1.296
+mixed,"24 SIMD groups, 2 words, a step ahead",78.439,core cycles a SIMD group step,78.431,78.449,1.296
+mixed,"24 SIMD groups, 4 words, products alone",74.108,core cycles a SIMD group step,74.1,74.114,1.296
+mixed,"24 SIMD groups, 4 words, decoding alone",26.839,core cycles a SIMD group step,26.832,26.843,1.296
+mixed,"24 SIMD groups, 4 words, beside",99.748,core cycles a SIMD group step,99.733,99.783,1.296
+mixed,"24 SIMD groups, 4 words, same step",87.158,core cycles a SIMD group step,87.125,87.162,1.296
+mixed,"24 SIMD groups, 4 words, a step ahead",91.171,core cycles a SIMD group step,91.16,91.184,1.296
+fragments,"threadgroup, row stride 8 halfs",6.8203,core cycles a load and product,6.8176,6.8219,1.296
+fragments,"threadgroup, stride 16",6.8547,core cycles a load and product,6.8523,6.8573,1.296
+fragments,"threadgroup, stride 32",6.9314,core cycles a load and product,6.9127,6.932,1.296
+fragments,"threadgroup, stride 40 (32 + 8)",7.2945,core cycles a load and product,7.2892,7.2982,1.296
+fragments,"threadgroup, stride 64",8.0053,core cycles a load and product,8.0017,8.0115,1.296
+fragments,"threadgroup, stride 72 (64 + 8)",7.3054,core cycles a load and product,7.2974,7.3068,1.296
+fragments,"threadgroup, stride 64, transposed",8.7433,core cycles a load and product,8.7322,8.7461,1.296
+fragments,"threadgroup, stride 72, transposed",8.4156,core cycles a load and product,8.4109,8.4179,1.296
+fragments,"device memory (cached), stride 64",8.6586,core cycles a load and product,8.657,8.6611,1.296
+fragments,"device memory (cached), stride 64, transposed",10.492,core cycles a load and product,10.489,10.501,1.296
+clock,"matrix products at the end",2.6025,T fp32 FMA a second,,,1.296
+clock,"nominal GHz",1.296,GHz,,,1.296
+clock,"matrix products at the start",2.5987,T fp32 FMA a second,,,1.296
+dispatch,"empty kernel, same pipeline, GPU",1.6452,us a dispatch,1.6154,1.7317,1.296
+dispatch,"empty kernel, two pipelines in turn, GPU",1.6398,us a dispatch,1.5973,1.6577,1.296
+dispatch,"a kernel that reads and writes, same buffers, GPU",2.2596,us a dispatch,2.2035,2.2701,1.296
+dispatch,"a kernel that reads and writes, buffers in turn, GPU",2.3288,us a dispatch,2.309,2.3645,1.296
+dispatch,"serial, CPU encoding",0.17301,us a dispatch,0.17159,0.1731,1.296
+dispatch,"serial, commit to completion",2.5498,us a dispatch,2.5312,2.58,1.296
+dispatch,"concurrent, CPU encoding",0.37423,us a dispatch,0.37081,0.39836,1.296
+dispatch,"concurrent, commit to completion",3.1613,us a dispatch,2.9744,3.2278,1.296
+launch,"32 threads",17.838,ns a threadgroup and core,17.829,17.863,1.296
+launch,"128 threads",17.787,ns a threadgroup and core,17.783,17.803,1.296
+launch,"256 threads",27.011,ns a threadgroup and core,27.007,27.019,1.296
+launch,"512 threads",51.705,ns a threadgroup and core,51.689,51.727,1.296
+launch,"1024 threads",101.1,ns a threadgroup and core,101.07,101.13,1.296
+tail,"16 threadgroups, serial",0.7077,of the full rate,0.69953,0.78168,1.296
+tail,"16 threadgroups, concurrent",0.96788,of the full rate,0.89361,0.97714,1.296
+tail,"32 threadgroups, serial",0.81253,of the full rate,0.79367,0.81414,1.296
+tail,"32 threadgroups, concurrent",0.98993,of the full rate,0.95912,1.0247,1.296
+tail,"64 threadgroups, serial",0.94169,of the full rate,0.92494,0.94649,1.296
+tail,"64 threadgroups, concurrent",0.98604,of the full rate,0.98101,0.9913,1.296
+tail,"65 threadgroups, serial",0.74632,of the full rate,0.7161,0.8158,1.296
+tail,"65 threadgroups, concurrent",1.0078,of the full rate,1.0012,1.0157,1.296
+tail,"80 threadgroups, serial",1.0682,of the full rate,1.0648,1.0702,1.296
+tail,"80 threadgroups, concurrent",1.0734,of the full rate,1.0673,1.0749,1.296
+tail,"96 threadgroups, serial",1.076,of the full rate,1.0739,1.0783,1.296
+tail,"96 threadgroups, concurrent",1.0722,of the full rate,1.0665,1.0727,1.296
+tail,"128 threadgroups, serial",1.0723,of the full rate,1.0703,1.0765,1.296
+tail,"128 threadgroups, concurrent",1.0735,of the full rate,1.0645,1.0757,1.296
+tail,"129 threadgroups, serial",0.97186,of the full rate,0.96942,0.97346,1.296
+tail,"129 threadgroups, concurrent",1.0732,of the full rate,1.066,1.0744,1.296
+tail,"192 threadgroups, serial",1.075,of the full rate,1.0697,1.0783,1.296
+tail,"192 threadgroups, concurrent",1.0723,of the full rate,1.0704,1.0748,1.296
+tail,"256 threadgroups, serial",1.0714,of the full rate,1.0692,1.0748,1.296
+tail,"256 threadgroups, concurrent",1.0684,of the full rate,1.066,1.0715,1.296
+tail,"512 threadgroups, serial",1.0683,of the full rate,1.0659,1.0719,1.296
+tail,"512 threadgroups, concurrent",1.0665,of the full rate,1.065,1.0686,1.296
+tail,"1024 threadgroups, serial",1.0668,of the full rate,1.0666,1.0682,1.296
+tail,"1024 threadgroups, concurrent",1.0681,of the full rate,1.0675,1.0686,1.296
+chain,"1 threadgroups a core, work 16, serial",2.8314,us a pass,2.7578,2.8815,1.296
+chain,"1 threadgroups a core, work 16, concurrent, scope barrier",2.8809,us a pass,2.7493,3.0104,1.296
+chain,"1 threadgroups a core, work 16, concurrent, resource barrier",2.9648,us a pass,2.9538,3.0117,1.296
+chain,"1 threadgroups a core, work 16, two chains, one barrier a pair",1.7754,us a pass,1.7682,1.7767,1.296
+chain,"1 threadgroups a core, work 16, independent, no barrier",0.25716,us a pass,0.25586,0.26172,1.296
+chain,"1 threadgroups a core, work 16, fused",0.5625,us a pass,0.5625,0.5664,1.296
+chain,"1 threadgroups a core, work 256, serial",10.955,us a pass,10.708,11.018,1.296
+chain,"1 threadgroups a core, work 256, concurrent, scope barrier",10.975,us a pass,10.702,11.036,1.296
+chain,"1 threadgroups a core, work 256, concurrent, resource barrier",11.124,us a pass,11.048,11.152,1.296
+chain,"1 threadgroups a core, work 256, two chains, one barrier a pair",5.845,us a pass,5.7135,5.8529,1.296
+chain,"1 threadgroups a core, work 256, independent, no barrier",1.4792,us a pass,1.4596,1.4818,1.296
+chain,"1 threadgroups a core, work 256, fused",7.4232,us a pass,7.4219,7.4238,1.296
+chain,"1 threadgroups a core, work 4096, serial",121.14,us a pass,121.07,121.22,1.296
+chain,"1 threadgroups a core, work 4096, concurrent, scope barrier",121.9,us a pass,121.87,121.97,1.296
+chain,"1 threadgroups a core, work 4096, concurrent, resource barrier",121.97,us a pass,121.8,121.99,1.296
+chain,"1 threadgroups a core, work 4096, two chains, one barrier a pair",62.195,us a pass,62.037,62.471,1.296
+chain,"1 threadgroups a core, work 4096, independent, no barrier",21.214,us a pass,20.902,23.243,1.296
+chain,"1 threadgroups a core, work 4096, fused",118.51,us a pass,117.21,120.58,1.296
+chain,"4 threadgroups a core, work 16, serial",3.3379,us a pass,3.3014,3.3437,1.296
+chain,"4 threadgroups a core, work 16, concurrent, scope barrier",3.4492,us a pass,3.3991,3.4564,1.296
+chain,"4 threadgroups a core, work 16, concurrent, resource barrier",3.3984,us a pass,3.3926,3.4551,1.296
+chain,"4 threadgroups a core, work 16, two chains, one barrier a pair",2.1654,us a pass,2.1504,2.2415,1.296
+chain,"4 threadgroups a core, work 16, independent, no barrier",0.5039,us a pass,0.5013,0.50586,1.296
+chain,"4 threadgroups a core, work 16, fused",0.58984,us a pass,0.58529,0.5918,1.296
+chain,"4 threadgroups a core, work 256, serial",11.295,us a pass,11.132,11.395,1.296
+chain,"4 threadgroups a core, work 256, concurrent, scope barrier",11.58,us a pass,10.506,11.627,1.296
+chain,"4 threadgroups a core, work 256, concurrent, resource barrier",11.541,us a pass,11.404,11.693,1.296
+chain,"4 threadgroups a core, work 256, two chains, one barrier a pair",8.6888,us a pass,8.6113,8.7083,1.296
+chain,"4 threadgroups a core, work 256, independent, no barrier",5.2669,us a pass,5.2598,5.2676,1.296
+chain,"4 threadgroups a core, work 256, fused",7.5742,us a pass,7.5742,7.5755,1.296
+chain,"4 threadgroups a core, work 4096, serial",124.7,us a pass,124.4,124.82,1.296
+chain,"4 threadgroups a core, work 4096, concurrent, scope barrier",125.43,us a pass,125.32,125.67,1.296
+chain,"4 threadgroups a core, work 4096, concurrent, resource barrier",125.37,us a pass,125.26,125.6,1.296
+chain,"4 threadgroups a core, work 4096, two chains, one barrier a pair",94.27,us a pass,94.209,97.26,1.296
+chain,"4 threadgroups a core, work 4096, independent, no barrier",81.292,us a pass,81.288,81.298,1.296
+chain,"4 threadgroups a core, work 4096, fused",118.98,us a pass,118.9,119.09,1.296
+chain,"16 threadgroups a core, work 16, serial",4.8171,us a pass,4.6237,4.8359,1.296
+chain,"16 threadgroups a core, work 16, concurrent, scope barrier",5.2871,us a pass,4.9596,5.347,1.296
+chain,"16 threadgroups a core, work 16, concurrent, resource barrier",5.3665,us a pass,4.6868,5.4167,1.296
+chain,"16 threadgroups a core, work 16, two chains, one barrier a pair",4.1471,us a pass,3.7044,4.3008,1.296
+chain,"16 threadgroups a core, work 16, independent, no barrier",1.6784,us a pass,1.6309,1.6914,1.296
+chain,"16 threadgroups a core, work 16, fused",1.3965,us a pass,1.3945,1.3997,1.296
+chain,"16 threadgroups a core, work 256, serial",25.535,us a pass,25.187,25.551,1.296
+chain,"16 threadgroups a core, work 256, concurrent, scope barrier",26.213,us a pass,26.141,26.47,1.296
+chain,"16 threadgroups a core, work 256, concurrent, resource barrier",26.134,us a pass,25.926,26.41,1.296
+chain,"16 threadgroups a core, work 256, two chains, one barrier a pair",24.68,us a pass,24.493,24.842,1.296
+chain,"16 threadgroups a core, work 256, independent, no barrier",20.337,us a pass,20.337,20.338,1.296
+chain,"16 threadgroups a core, work 256, fused",20.299,us a pass,20.296,20.302,1.296
+chain,"16 threadgroups a core, work 4096, serial",328.3,us a pass,327.81,331.31,1.296
+chain,"16 threadgroups a core, work 4096, concurrent, scope barrier",332.07,us a pass,329.17,332.7,1.296
+chain,"16 threadgroups a core, work 4096, concurrent, resource barrier",329.81,us a pass,329.01,332.34,1.296
+chain,"16 threadgroups a core, work 4096, two chains, one barrier a pair",348.51,us a pass,347.57,349.96,1.296
+chain,"16 threadgroups a core, work 4096, independent, no barrier",331.21,us a pass,324.42,332.64,1.296
+chain,"16 threadgroups a core, work 4096, fused",322.58,us a pass,322.53,326.15,1.296
+mix,"80 and 80, A first: A while B",0,threadgroups a core,,,1.296
+mix,"80 and 80, A first: B while A",3.25,threadgroups a core,,,1.296
+mix,"80 and 80, B first: A while B",3.1875,threadgroups a core,,,1.296
+mix,"80 and 80, B first: B while A",0,threadgroups a core,,,1.296
+mix,"80 and 48, A first: A while B",0,threadgroups a core,,,1.296
+mix,"80 and 48, A first: B while A",4.625,threadgroups a core,,,1.296
+mix,"80 and 48, B first: A while B",3.4375,threadgroups a core,,,1.296
+mix,"80 and 48, B first: B while A",0,threadgroups a core,,,1.296
+mix,"104 and 48, A first: A while B",3,threadgroups a core,,,1.296
+mix,"104 and 48, A first: B while A",4.1875,threadgroups a core,,,1.296
+mix,"104 and 48, B first: A while B",2.5,threadgroups a core,,,1.296
+mix,"104 and 48, B first: B while A",0,threadgroups a core,,,1.296
+overlap,"memory alone",1.5929,ms,1.5884,1.5952,1.296
+overlap,"products alone",2.0443,ms,1.9957,2.1266,1.296
+overlap,"one after the other",3.59,ms,3.5721,3.6259,1.296
+overlap,"at once, memory first",2.2834,ms,2.2579,2.2936,1.296
+overlap,"at once, products first",2.8086,ms,2.7975,2.831,1.296
+clock,"matrix products at the end",2.4914,T fp32 FMA a second,,,1.296
+clock,"nominal GHz",1.296,GHz,,,1.219
+clock,"matrix products at the start",2.2857,T fp32 FMA a second,,,1.219
+experts,"512 tokens, uniform, seed 0, tiles of 32, serial",5.5995,ms,5.5902,5.6994,1.295
+experts,"512 tokens, uniform, seed 0, tiles of 32, jobs",1280,jobs,,,1.295
+experts,"512 tokens, uniform, seed 0, tiles of 32, padding",0.2,share of rows,,,1.295
+experts,"512 tokens, uniform, seed 0, tiles of 32, concurrent",3.5382,ms,3.5237,3.5536,1.296
+experts,"512 tokens, uniform, seed 0, tiles of 32, one grid",3.5357,ms,3.5305,3.5405,1.296
+experts,"512 tokens, uniform, seed 0, tiles of 32, persistent",3.2677,ms,3.249,3.2764,1.296
+experts,"512 tokens, uniform, seed 1, tiles of 32, serial",5.5357,ms,5.5289,5.5517,1.296
+experts,"512 tokens, uniform, seed 1, tiles of 32, jobs",1232,jobs,,,1.296
+experts,"512 tokens, uniform, seed 1, tiles of 32, padding",0.16883,share of rows,,,1.296
+experts,"512 tokens, uniform, seed 1, tiles of 32, concurrent",3.4282,ms,3.3933,3.4545,1.296
+experts,"512 tokens, uniform, seed 1, tiles of 32, one grid",3.3951,ms,3.39,3.4031,1.296
+experts,"512 tokens, uniform, seed 1, tiles of 32, persistent",3.1559,ms,3.1524,3.1598,1.296
+experts,"512 tokens, uniform, seed 0, tiles of 8, serial",5.8727,ms,5.8628,5.8869,1.296
+experts,"512 tokens, uniform, seed 0, tiles of 8, jobs",4312,jobs,,,1.296
+experts,"512 tokens, uniform, seed 0, tiles of 8, padding",0.050093,share of rows,,,1.296
+experts,"512 tokens, uniform, seed 0, tiles of 8, concurrent",6.2858,ms,6.2774,6.2915,1.296
+experts,"512 tokens, uniform, seed 0, tiles of 8, one grid",6.2861,ms,6.2852,6.3096,1.296
+experts,"512 tokens, uniform, seed 0, tiles of 8, persistent",5.4524,ms,5.4478,5.4609,1.296
+experts,"512 tokens, uniform, seed 1, tiles of 8, serial",5.7519,ms,5.708,5.7685,1.296
+experts,"512 tokens, uniform, seed 1, tiles of 8, jobs",4312,jobs,,,1.296
+experts,"512 tokens, uniform, seed 1, tiles of 8, padding",0.050093,share of rows,,,1.296
+experts,"512 tokens, uniform, seed 1, tiles of 8, concurrent",6.295,ms,6.2925,6.2979,1.296
+experts,"512 tokens, uniform, seed 1, tiles of 8, one grid",6.283,ms,6.276,6.3019,1.296
+experts,"512 tokens, uniform, seed 1, tiles of 8, persistent",5.4426,ms,5.4405,5.4641,1.296
+experts,"512 tokens, Zipf 1.2, seed 0, tiles of 32, serial",6.4422,ms,6.434,6.4608,1.296
+experts,"512 tokens, Zipf 1.2, seed 0, tiles of 32, jobs",1264,jobs,,,1.296
+experts,"512 tokens, Zipf 1.2, seed 0, tiles of 32, padding",0.18987,share of rows,,,1.296
+experts,"512 tokens, Zipf 1.2, seed 0, tiles of 32, concurrent",3.4716,ms,3.4693,3.4777,1.296
+experts,"512 tokens, Zipf 1.2, seed 0, tiles of 32, one grid",3.4785,ms,3.4775,3.4849,1.296
+experts,"512 tokens, Zipf 1.2, seed 0, tiles of 32, persistent",3.2297,ms,3.2216,3.2354,1.296
+experts,"512 tokens, Zipf 1.2, seed 1, tiles of 32, serial",6.4171,ms,6.4151,6.434,1.296
+experts,"512 tokens, Zipf 1.2, seed 1, tiles of 32, jobs",1264,jobs,,,1.296
+experts,"512 tokens, Zipf 1.2, seed 1, tiles of 32, padding",0.18987,share of rows,,,1.296
+experts,"512 tokens, Zipf 1.2, seed 1, tiles of 32, concurrent",3.4789,ms,3.4759,3.4849,1.296
+experts,"512 tokens, Zipf 1.2, seed 1, tiles of 32, one grid",3.4793,ms,3.4722,3.4815,1.296
+experts,"512 tokens, Zipf 1.2, seed 1, tiles of 32, persistent",3.2251,ms,3.2198,3.2286,1.296
+experts,"512 tokens, Zipf 1.2, seed 0, tiles of 8, serial",6.4977,ms,6.4642,6.511,1.296
+experts,"512 tokens, Zipf 1.2, seed 0, tiles of 8, jobs",4344,jobs,,,1.296
+experts,"512 tokens, Zipf 1.2, seed 0, tiles of 8, padding",0.05709,share of rows,,,1.296
+experts,"512 tokens, Zipf 1.2, seed 0, tiles of 8, concurrent",6.3471,ms,6.3424,6.3497,1.296
+experts,"512 tokens, Zipf 1.2, seed 0, tiles of 8, one grid",6.3337,ms,6.3297,6.348,1.296
+experts,"512 tokens, Zipf 1.2, seed 0, tiles of 8, persistent",5.4798,ms,5.4773,5.4944,1.296
+experts,"512 tokens, Zipf 1.2, seed 1, tiles of 8, serial",6.5608,ms,6.527,6.5827,1.296
+experts,"512 tokens, Zipf 1.2, seed 1, tiles of 8, jobs",4312,jobs,,,1.296
+experts,"512 tokens, Zipf 1.2, seed 1, tiles of 8, padding",0.050093,share of rows,,,1.296
+experts,"512 tokens, Zipf 1.2, seed 1, tiles of 8, concurrent",6.2794,ms,6.2738,6.3192,1.296
+experts,"512 tokens, Zipf 1.2, seed 1, tiles of 8, one grid",6.2866,ms,6.2819,6.2943,1.296
+experts,"512 tokens, Zipf 1.2, seed 1, tiles of 8, persistent",5.4403,ms,5.432,5.4503,1.296
+experts,"64 tokens, uniform, seed 0, tiles of 32, serial",5.4676,ms,5.464,5.5295,1.296
+experts,"64 tokens, uniform, seed 0, tiles of 32, jobs",512,jobs,,,1.296
+experts,"64 tokens, uniform, seed 0, tiles of 32, padding",0.75,share of rows,,,1.296
+experts,"64 tokens, uniform, seed 0, tiles of 32, concurrent",1.4093,ms,1.4077,1.4181,1.296
+experts,"64 tokens, uniform, seed 0, tiles of 32, one grid",1.397,ms,1.3952,1.4017,1.296
+experts,"64 tokens, uniform, seed 0, tiles of 32, persistent",1.3043,ms,1.302,1.3218,1.296
+experts,"64 tokens, uniform, seed 1, tiles of 32, serial",5.4652,ms,5.454,5.51,1.296
+experts,"64 tokens, uniform, seed 1, tiles of 32, jobs",512,jobs,,,1.296
+experts,"64 tokens, uniform, seed 1, tiles of 32, padding",0.75,share of rows,,,1.296
+experts,"64 tokens, uniform, seed 1, tiles of 32, concurrent",1.4015,ms,1.396,1.4051,1.296
+experts,"64 tokens, uniform, seed 1, tiles of 32, one grid",1.4005,ms,1.3955,1.4059,1.296
+experts,"64 tokens, uniform, seed 1, tiles of 32, persistent",1.3025,ms,1.2989,1.3128,1.296
+experts,"64 tokens, uniform, seed 0, tiles of 8, serial",2.8316,ms,2.823,2.842,1.296
+experts,"64 tokens, uniform, seed 0, tiles of 8, jobs",696,jobs,,,1.296
+experts,"64 tokens, uniform, seed 0, tiles of 8, padding",0.26437,share of rows,,,1.296
+experts,"64 tokens, uniform, seed 0, tiles of 8, concurrent",0.87292,ms,0.86312,0.87733,1.296
+experts,"64 tokens, uniform, seed 0, tiles of 8, one grid",0.86337,ms,0.86,0.87213,1.296
+experts,"64 tokens, uniform, seed 0, tiles of 8, persistent",0.8255,ms,0.8245,0.83425,1.296
+experts,"64 tokens, uniform, seed 1, tiles of 8, serial",2.8387,ms,2.8246,2.8451,1.296
+experts,"64 tokens, uniform, seed 1, tiles of 8, jobs",752,jobs,,,1.296
+experts,"64 tokens, uniform, seed 1, tiles of 8, padding",0.31915,share of rows,,,1.296
+experts,"64 tokens, uniform, seed 1, tiles of 8, concurrent",0.945,ms,0.94013,0.94938,1.296
+experts,"64 tokens, uniform, seed 1, tiles of 8, one grid",0.94975,ms,0.9465,0.95317,1.296
+experts,"64 tokens, uniform, seed 1, tiles of 8, persistent",0.88675,ms,0.884,0.88925,1.296
+experts,"8 tokens, uniform, seed 0, tiles of 32, serial",3.3524,ms,3.344,3.3751,1.296
+experts,"8 tokens, uniform, seed 0, tiles of 32, jobs",312,jobs,,,1.296
+experts,"8 tokens, uniform, seed 0, tiles of 32, padding",0.94872,share of rows,,,1.296
+experts,"8 tokens, uniform, seed 0, tiles of 32, concurrent",0.87863,ms,0.87575,0.89438,1.296
+experts,"8 tokens, uniform, seed 0, tiles of 32, one grid",0.86838,ms,0.86662,0.87192,1.296
+experts,"8 tokens, uniform, seed 0, tiles of 32, persistent",0.8225,ms,0.81775,0.82592,1.296
+experts,"8 tokens, uniform, seed 1, tiles of 32, serial",3.4292,ms,3.427,3.4325,1.296
+experts,"8 tokens, uniform, seed 1, tiles of 32, jobs",320,jobs,,,1.296
+experts,"8 tokens, uniform, seed 1, tiles of 32, padding",0.95,share of rows,,,1.296
+experts,"8 tokens, uniform, seed 1, tiles of 32, concurrent",0.8905,ms,0.88575,0.92008,1.296
+experts,"8 tokens, uniform, seed 1, tiles of 32, one grid",0.87717,ms,0.8745,0.87833,1.296
+experts,"8 tokens, uniform, seed 1, tiles of 32, persistent",0.82613,ms,0.82388,0.82983,1.296
+experts,"8 tokens, uniform, seed 0, tiles of 8, serial",1.7332,ms,1.722,1.7341,1.296
+experts,"8 tokens, uniform, seed 0, tiles of 8, jobs",312,jobs,,,1.296
+experts,"8 tokens, uniform, seed 0, tiles of 8, padding",0.79487,share of rows,,,1.296
+experts,"8 tokens, uniform, seed 0, tiles of 8, concurrent",0.47558,ms,0.47275,0.47675,1.296
+experts,"8 tokens, uniform, seed 0, tiles of 8, one grid",0.46533,ms,0.46,0.46575,1.296
+experts,"8 tokens, uniform, seed 0, tiles of 8, persistent",0.46263,ms,0.45875,0.47838,1.296
+experts,"8 tokens, uniform, seed 1, tiles of 8, serial",1.7815,ms,1.7769,1.7846,1.296
+experts,"8 tokens, uniform, seed 1, tiles of 8, jobs",320,jobs,,,1.296
+experts,"8 tokens, uniform, seed 1, tiles of 8, padding",0.8,share of rows,,,1.296
+experts,"8 tokens, uniform, seed 1, tiles of 8, concurrent",0.48371,ms,0.47554,0.49908,1.296
+experts,"8 tokens, uniform, seed 1, tiles of 8, one grid",0.46683,ms,0.46525,0.46813,1.296
+experts,"8 tokens, uniform, seed 1, tiles of 8, persistent",0.47225,ms,0.47175,0.47383,1.296
+experts,"8 tokens, Zipf 1.2, seed 0, tiles of 32, serial",2.5734,ms,2.5667,2.582,1.296
+experts,"8 tokens, Zipf 1.2, seed 0, tiles of 32, jobs",240,jobs,,,1.296
+experts,"8 tokens, Zipf 1.2, seed 0, tiles of 32, padding",0.93333,share of rows,,,1.296
+experts,"8 tokens, Zipf 1.2, seed 0, tiles of 32, concurrent",0.67929,ms,0.67487,0.73021,1.296
+experts,"8 tokens, Zipf 1.2, seed 0, tiles of 32, one grid",0.65963,ms,0.65854,0.66175,1.296
+experts,"8 tokens, Zipf 1.2, seed 0, tiles of 32, persistent",0.62896,ms,0.62787,0.62912,1.296
+experts,"8 tokens, Zipf 1.2, seed 1, tiles of 32, serial",2.234,ms,2.2301,2.2407,1.296
+experts,"8 tokens, Zipf 1.2, seed 1, tiles of 32, jobs",208,jobs,,,1.296
+experts,"8 tokens, Zipf 1.2, seed 1, tiles of 32, padding",0.92308,share of rows,,,1.296
+experts,"8 tokens, Zipf 1.2, seed 1, tiles of 32, concurrent",0.5955,ms,0.58771,0.59892,1.296
+experts,"8 tokens, Zipf 1.2, seed 1, tiles of 32, one grid",0.57283,ms,0.56954,0.57475,1.296
+experts,"8 tokens, Zipf 1.2, seed 1, tiles of 32, persistent",0.54925,ms,0.54783,0.55183,1.296
+experts,"8 tokens, Zipf 1.2, seed 0, tiles of 8, serial",1.3355,ms,1.329,1.3449,1.296
+experts,"8 tokens, Zipf 1.2, seed 0, tiles of 8, jobs",240,jobs,,,1.296
+experts,"8 tokens, Zipf 1.2, seed 0, tiles of 8, padding",0.73333,share of rows,,,1.296
+experts,"8 tokens, Zipf 1.2, seed 0, tiles of 8, concurrent",0.36575,ms,0.36275,0.368,1.296
+experts,"8 tokens, Zipf 1.2, seed 0, tiles of 8, one grid",0.35142,ms,0.3505,0.35329,1.296
+experts,"8 tokens, Zipf 1.2, seed 0, tiles of 8, persistent",0.3615,ms,0.3585,0.372,1.296
+experts,"8 tokens, Zipf 1.2, seed 1, tiles of 8, serial",1.1597,ms,1.1547,1.1656,1.296
+experts,"8 tokens, Zipf 1.2, seed 1, tiles of 8, jobs",208,jobs,,,1.296
+experts,"8 tokens, Zipf 1.2, seed 1, tiles of 8, padding",0.69231,share of rows,,,1.296
+experts,"8 tokens, Zipf 1.2, seed 1, tiles of 8, concurrent",0.32704,ms,0.3245,0.331,1.296
+experts,"8 tokens, Zipf 1.2, seed 1, tiles of 8, one grid",0.31242,ms,0.30625,0.31996,1.296
+experts,"8 tokens, Zipf 1.2, seed 1, tiles of 8, persistent",0.30363,ms,0.30325,0.30371,1.296
+experts,"1 token, seed 0, tiles of 32, serial",0.6535,ms,0.65283,0.65437,1.296
+experts,"1 token, seed 0, tiles of 32, jobs",64,jobs,,,1.296
+experts,"1 token, seed 0, tiles of 32, padding",0.96875,share of rows,,,1.296
+experts,"1 token, seed 0, tiles of 32, concurrent",0.19362,ms,0.176,0.19988,1.296
+experts,"1 token, seed 0, tiles of 32, one grid",0.17475,ms,0.17375,0.17612,1.296
+experts,"1 token, seed 0, tiles of 32, persistent",0.1745,ms,0.17412,0.17487,1.296
+experts,"1 token, seed 1, tiles of 32, serial",0.657,ms,0.65663,0.65767,1.296
+experts,"1 token, seed 1, tiles of 32, jobs",64,jobs,,,1.296
+experts,"1 token, seed 1, tiles of 32, padding",0.96875,share of rows,,,1.296
+experts,"1 token, seed 1, tiles of 32, concurrent",0.19804,ms,0.17425,0.19996,1.296
+experts,"1 token, seed 1, tiles of 32, one grid",0.17446,ms,0.173,0.17575,1.296
+experts,"1 token, seed 1, tiles of 32, persistent",0.17463,ms,0.17367,0.17546,1.296
+experts,"1 token, seed 0, tiles of 8, serial",0.33275,ms,0.33075,0.33842,1.296
+experts,"1 token, seed 0, tiles of 8, jobs",64,jobs,,,1.296
+experts,"1 token, seed 0, tiles of 8, padding",0.875,share of rows,,,1.296
+experts,"1 token, seed 0, tiles of 8, concurrent",0.08325,ms,0.082292,0.0835,1.296
+experts,"1 token, seed 0, tiles of 8, one grid",0.071708,ms,0.070708,0.073625,1.296
+experts,"1 token, seed 0, tiles of 8, persistent",0.073375,ms,0.072417,0.074958,1.296
+experts,"1 token, seed 1, tiles of 8, serial",0.33067,ms,0.328,0.33108,1.296
+experts,"1 token, seed 1, tiles of 8, jobs",64,jobs,,,1.296
+experts,"1 token, seed 1, tiles of 8, padding",0.875,share of rows,,,1.296
+experts,"1 token, seed 1, tiles of 8, concurrent",0.08275,ms,0.081875,0.083375,1.296
+experts,"1 token, seed 1, tiles of 8, one grid",0.073333,ms,0.072333,0.073833,1.296
+experts,"1 token, seed 1, tiles of 8, persistent",0.075333,ms,0.074292,0.075625,1.296
+moving,"gather, tokens in order",93.458,us,90.625,93.625,1.257
+moving,"gather, tokens in random order",90.25,us,87.625,90.75,0.981
+moving,"combine 8 rows a token, rows in order",71.25,us,66.167,78.792,0.9873
+moving,"combine 8 rows a token, rows scattered",63.875,us,63.5,64.625,1.288
+clock,"matrix products at the end",2.583,T fp32 FMA a second,,,1.296

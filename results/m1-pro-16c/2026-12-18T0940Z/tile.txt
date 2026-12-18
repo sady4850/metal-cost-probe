@@ -1,0 +1,65 @@
+clock: nominal 1.296 GHz (the top of the system's table of GPU states); matrix products: 1.23 T fp32 multiply-adds a second
+at a measured 0.650 GHz (92% of the time below the top state): 92% of 128 a core and cycle at the measured clock
+
+A synthetic tile: 128 threads make 32 x 64 outputs, 32 of K a step: 128 products of 8 x 8 x 8, 4 core cycles each
+at best, so 512 core cycles a step if the core did nothing else. Core cycles a threadgroup step, by parts added:
+parts                                                          cycles  of peak    limit  resident  at 4 a core  of peak
+products, fragments in registers                                 530~      97%     1024         8         551~      93%
++ fragments loaded from threadgroup memory                       595~      86%     1024         8         632       81%
++ stage written each step, 2 barriers                            634       81%     1024         8         756~      68%
++ the stage's data loaded from memory (no decoding)              715~      72%     1024         8         816       63%
++ 4-bit decoding, magic half                                     769~      67%     1024         8         845~      61%
++ 4-bit decoding, shift, mask, convert                           727       70%     1024         8         845       61%
+magic half, double stage, 1 barrier                              835       61%     1024         4         830       62%
+shift-convert, double stage, 1 barrier                           856       60%     1024         4         871       59%
+magic half, single stage, rows padded by 8 halfs                 690       74%     1024         8         796       64%
+magic half, double stage, rows padded by 8 halfs                 813       63%     1024         4         814       63%
+stage from registers, 2 barriers, rows padded by 8               623       82%     1024         8         719       71%
+
+The tile, single stage (magic half), with fewer threadgroups a core, admitted by reserving threadgroup memory:
+  2 resident:    1103  core cycles a step,  46% of peak
+  3 resident:     919  core cycles a step,  56% of peak
+  4 resident:     821  core cycles a step,  62% of peak
+  5 resident:     763  core cycles a step,  67% of peak
+  6 resident:     740~ core cycles a step,  69% of peak
+  8 resident:     704~ core cycles a step,  73% of peak
+
+The tile, double stage (magic half), with fewer threadgroups a core, admitted by reserving threadgroup memory:
+  2 resident:    1142~ core cycles a step,  45% of peak
+  3 resident:     935  core cycles a step,  55% of peak
+  4 resident:     834  core cycles a step,  61% of peak
+(clock during these measurements: 1.044-1.296 GHz; cycles are at the measured clock)
+
+Matrix products beside decoding: core cycles a SIMD group step, with SIMD groups held resident a core. A step is
+16 products and 1-4 4-bit words decoded (magic half) into 4 B fragments each. 'beside': both, the products
+independent of the decoding; 'same step' / 'step ahead': the products use the decoded fragments.
+ SIMDs  words   products   decoding        sum     beside  same step step ahead   beside-prod.    same-beside
+     8      1      78.3        8.7        87.1      79.3       84.9       78.1             1.0            5.6
+     8      2      74.1       16.4        90.6      92.9       86.7       88.8            18.8           -6.2
+     8      4      81.8~      29.7       111.5     110.9       94.6      100.5            29.1          -16.2
+    16      1      71.5~       7.5~       79.0      75.9~      77.7~      74.0~            4.4            1.8
+    16      2      69.2       14.2        83.4      82.9       79.2       78.7            13.7           -3.7
+    16      4      74.3       27.0       101.4     100.0       87.6       92.2            25.7          -12.4
+    24      1      68.4        7.0        75.4      75.4       75.6       75.3~            7.0            0.2
+    24      2      69.1       14.1        83.2      82.5       79.5       78.3            13.4           -3.1
+    24      4      76.8~      27.8~      104.7     102.3~      90.3~      98.2~           25.5          -12.0
+       (a pipeline's thread limit is 640: fewer than 24 SIMD groups fit a core)
+(clock during these measurements: 1.296-1.296 GHz; cycles are at the measured clock)
+
+Loading 8 x 8 half fragments (simdgroup_load), each into one product: core cycles a load and product, a SIMD group
+(16 SIMD groups a core); 'load' subtracts the product alone, with its fragment in registers
+from                                         with product       load
+(products alone, fragment in registers)           4.54~          -
+threadgroup, row stride 8 halfs                   6.82        2.28
+threadgroup, stride 16                            6.85        2.32
+threadgroup, stride 32                            6.94        2.40
+threadgroup, stride 40 (32 + 8)                   7.31        2.78
+threadgroup, stride 64                            8.01        3.47
+threadgroup, stride 72 (64 + 8)                   7.30        2.76
+threadgroup, stride 64, transposed                8.74        4.20
+threadgroup, stride 72, transposed                8.41        3.87
+device memory (cached), stride 64                 8.67        4.13
+device memory (cached), stride 64, transposed     10.87~       6.34
+(clock during these measurements: 1.296-1.296 GHz; cycles are at the measured clock)
+
+clock check at the end: matrix products 2.34 T a second at 1.296 GHz measured, 88% of 128 a core and cycle
