@@ -12,13 +12,15 @@ R"METAL(
 //   DOUBLE  two stages: a step writes the next while its products read this one; one barrier a step, after the products.
 constexpr constant uint SA = 32 + PAD, SB = 64 + PAD;  // row strides of the stages, in halfs
 kernel void tile(device const uint4 *acts [[buffer(0)]], device uint *sink [[buffer(1)]], constant uint &steps [[buffer(2)]],
-                 device const uint2 *weights [[buffer(3)]], threadgroup half *reserve [[threadgroup(0)]],
+                 device const uint2 *weights [[buffer(3)]], constant uint &stride [[buffer(4)]], threadgroup half *reserve [[threadgroup(0)]],
                  uint t [[thread_position_in_threadgroup]], uint tg [[threadgroup_position_in_grid]],
                  uint simd [[simdgroup_index_in_threadgroup]], uint g [[thread_position_in_grid]]) {
-  threadgroup half stageA[(DOUBLE ? 2 : 1) * 32 * SA], stageB[(DOUBLE ? 2 : 1) * 32 * SB];
+  // 4 rows more than a stage needs: without STAGE, the fragments are read 0-3 rows further down each step, so that no
+  // load is the same from step to step.
+  threadgroup half stageA[(DOUBLE ? 2 : 1) * 32 * SA + 4 * SA], stageB[(DOUBLE ? 2 : 1) * 32 * SB + 4 * SB];
   // Fill both stages once, so that every variant computes on numbers.
-  for (uint i = t; i < (DOUBLE ? 2 : 1) * 32 * SA; i += 128) stageA[i] = half(0.25h + half(i & 7) * 0.01h);
-  for (uint i = t; i < (DOUBLE ? 2 : 1) * 32 * SB; i += 128) stageB[i] = half(0.5h - half(i & 3) * 0.01h);
+  for (uint i = t; i < (DOUBLE ? 2 : 1) * 32 * SA + 4 * SA; i += 128) stageA[i] = half(0.25h + half(i * 37 % 101) * 0.001h);
+  for (uint i = t; i < (DOUBLE ? 2 : 1) * 32 * SB + 4 * SB; i += 128) stageB[i] = half(0.5h - half(i * 53 % 97) * 0.001h);
   if (t == 0) reserve[0] = 0;
   threadgroup_barrier(mem_flags::mem_threadgroup);
   simdgroup_float8x8 c[4][2];
@@ -29,15 +31,16 @@ kernel void tile(device const uint4 *acts [[buffer(0)]], device uint *sink [[buf
   // What this thread writes: a row and 8 columns of the activations' stage, a row and 16 columns of the weights'.
   const uint ar = t / 4, ac = t % 4 * 8, br = t / 4, bc = t % 4 * 16;
   uint4 own = uint4(g, g * 3, g * 5, g * 7);
-  // Each threadgroup walks its own run of weights along K, 1 KB a step; together they cover the whole buffer.
-  const size_t wBase = size_t(tg) * 128 * 4096 + t, aBase = size_t(tg % 64) * 128 + t;
+  // Each threadgroup walks its own part of the weights (`stride` uint2s) along K, 1 KB a step, round and round; the
+  // parts together are the whole buffer.
+  const size_t wBase = size_t(tg) * stride + t, aBase = size_t(tg % 64) * 128 + t;
   for (uint s = 0; s < steps; ++s) {
     const uint cur = DOUBLE ? s & 1 : 0, next = DOUBLE ? cur ^ 1 : 0;
     if (STAGE) {
       uint4 av; uint2 wv;
       if (DEVICE) {
         av = acts[(aBase + size_t(s) * 128 * 64) & ACT_MASK];
-        wv = weights[(wBase + size_t(s) * 128) & WEIGHT_MASK];
+        wv = weights[wBase + (s * 128) % stride];
       } else {
         own ^= uint4(s); av = own; wv = own.xy;
       }
@@ -63,7 +66,8 @@ kernel void tile(device const uint4 *acts [[buffer(0)]], device uint *sink [[buf
       *(threadgroup uint4 *)(stageB + next * 32 * SB + br * SB + bc + 8) = b1;
       if (!DOUBLE) threadgroup_barrier(mem_flags::mem_threadgroup);  // the stage is written
     }
-    threadgroup const half *A = stageA + cur * 32 * SA, *B = stageB + cur * 32 * SB;
+    const uint shift = STAGE ? 0 : s & 3;
+    threadgroup const half *A = stageA + cur * 32 * SA + shift * SA, *B = stageB + cur * 32 * SB + shift * SB;
     FULL for (uint kk = 0; kk < 4; ++kk) {
       if (TGLOAD) {
         FULL for (uint i = 0; i < 4; ++i) simdgroup_load(a[i], A + 8 * i * SA + 8 * kk, SA);
@@ -84,10 +88,11 @@ kernel void tile(device const uint4 *acts [[buffer(0)]], device uint *sink [[buf
 #ifdef MIXED
 // Matrix products beside decoding, one SIMD group's view. A step: 16 products (16 accumulators) and WORDS 4-bit
 // words (1, 2 or 4) decoded with the magic half into 4 B fragments each (a lane holds 2 elements of a fragment).
-// MODE 0: products alone, with 4 fixed B fragments; 1: decoding alone, into a checksum; 2: both, independent (the
+// MODE 0: products alone, with F fixed B fragments; 1: decoding alone, into a checksum; 2: both, independent (the
 // products use the fixed fragments, the decoded halfs go into the checksum); 3: the products use the fragments decoded
 // in the same step; 4: two sets of fragments take turns, so that the products use those decoded the step before.
-// Every accumulator gets its own pair of operands, and every decoded fragment is used.
+// In every mode the products pair the same A and B fragments the same way (F of B, 16 / F uses each), so that modes
+// differ only in where B comes from; every accumulator gets its own pair, and every decoded fragment is used.
 constexpr constant uint F = 4 * WORDS;
 inline void decodeInto(thread simdgroup_half8x8 *b, thread const uint *base, uint salt, thread uint &check) {
   FULL for (uint k = 0; k < WORDS; ++k) {
@@ -104,12 +109,15 @@ template <uint NB> inline void productsWith(thread simdgroup_float8x8 *c, thread
 kernel void mixed(device const uint *in [[buffer(0)]], device uint *sink [[buffer(1)]], constant uint &steps [[buffer(2)]],
                   threadgroup float *reserve [[threadgroup(0)]], uint g [[thread_position_in_grid]]) {
   if (steps == 0xFFFFFFFFu) reserve[0] = 1;
-  simdgroup_half8x8 a[4], fixed[4];
-  FULL for (uint i = 0; i < 4; ++i) { a[i] = simdgroup_half8x8(half(0.01h * (i + 1))); fixed[i] = simdgroup_half8x8(half(0.02h * (i + 2))); }
+  // Operands from the inputs at run time, so that nothing is known to the compiler.
+  const float r0 = as_type<float>(0x3c000000u | (in[g & 4095] & 0x7fffffu));  // in [2^-7, 2^-6)
+  simdgroup_half8x8 a[4], fixed[F];
+  FULL for (uint i = 0; i < 4; ++i) a[i] = simdgroup_half8x8(half(r0 * (i + 1)));
+  FULL for (uint f = 0; f < F; ++f) fixed[f] = simdgroup_half8x8(half(r0 * (f + 2)));
   simdgroup_float8x8 c[16];
-  FULL for (uint i = 0; i < 16; ++i) c[i] = simdgroup_float8x8(0.001f * i);
+  FULL for (uint i = 0; i < 16; ++i) c[i] = simdgroup_float8x8(r0 * i);
   simdgroup_half8x8 x[F], y[F];
-  FULL for (uint f = 0; f < F; ++f) { x[f] = fixed[f % 4]; y[f] = fixed[(f + 1) % 4]; }
+  FULL for (uint f = 0; f < F; ++f) { x[f] = fixed[f]; y[f] = fixed[(f + 1) % F]; }
   uint base[WORDS];
   FULL for (uint k = 0; k < WORDS; ++k) base[k] = in[(g * 3 + k) & 4095];
   uint check = 0;
@@ -120,9 +128,9 @@ kernel void mixed(device const uint *in [[buffer(0)]], device uint *sink [[buffe
       decodeInto(x, base, s1, check); productsWith<F>(c, a, y);
     } else {
       if (MODE != 0) decodeInto(x, base, s0, check);
-      if (MODE != 1) { if (MODE == 3) productsWith<F>(c, a, x); else productsWith<4>(c, a, fixed); }
+      if (MODE != 1) productsWith<F>(c, a, MODE == 3 ? x : fixed);
       if (MODE != 0) decodeInto(x, base, s1, check);
-      if (MODE != 1) { if (MODE == 3) productsWith<F>(c, a, x); else productsWith<4>(c, a, fixed); }
+      if (MODE != 1) productsWith<F>(c, a, MODE == 3 ? x : fixed);
     }
   }
   float sum = 0;
@@ -138,7 +146,7 @@ kernel void mixed(device const uint *in [[buffer(0)]], device uint *sink [[buffe
 kernel void fragments(device const half *in [[buffer(0)]], device uint *sink [[buffer(1)]], constant uint &steps [[buffer(2)]],
                       uint t [[thread_position_in_threadgroup]], uint g [[thread_position_in_grid]], uint simd [[simdgroup_index_in_threadgroup]]) {
   threadgroup half m[64 * STRIDE];
-  for (uint i = t; i < 64 * STRIDE; i += 128) m[i] = half(0.001h * half(i & 15));
+  for (uint i = t; i < 64 * STRIDE; i += 128) m[i] = half(0.25h + 0.001h * half(i * 37 % 1013));  // no period a fragment repeats
   threadgroup_barrier(mem_flags::mem_threadgroup);
   simdgroup_half8x8 a = simdgroup_half8x8(0.5h), held;
   simdgroup_load(held, m, STRIDE);
@@ -155,9 +163,9 @@ kernel void fragments(device const half *in [[buffer(0)]], device uint *sink [[b
       simdgroup_multiply_accumulate(c[i], a, b, c[i]);
     }
   }
-  uint sum = 0;
-  FULL for (uint i = 0; i < 8; ++i) sum ^= bits((thread float2 &)c[i]);
-  SINK(g, sum);
+  float sum = 0;
+  FULL for (uint i = 0; i < 8; ++i) { const float2 e = (thread float2 &)c[i]; sum += e.x + e.y; }
+  SINK(g, as_type<uint>(sum));
 }
 #endif
 )METAL"

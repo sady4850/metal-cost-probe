@@ -118,7 +118,9 @@ struct Passes {
     auto link = p.pipeline(@"link", @{@"PASSES" : @"1"}), links = p.pipeline(@"links", @{@"PASSES" : @"1"});
     ping = p.buffer(ping, 1 << 20), pong = p.buffer(pong, 1 << 20), ping2 = p.buffer(ping2, 1 << 20), pong2 = p.buffer(pong2, 1 << 20);
     for (id<MTLBuffer> x : @[ ping, pong, ping2, pong2 ]) for (size_t i = 0; i < x.length / 4; ++i) ((float *)x.contents)[i] = 0.5f;
-    id<MTLBuffer> spread = [p.device newBufferWithLength:size_t(64) * 131072 options:MTLResourceStorageModePrivate];  // 64 x 128 KB
+    // Independent passes write their own parts of `spread`, 64 parts as large as the largest grid's output.
+    const size_t part = size_t(p.cores) * 16 * 128 * 4;
+    id<MTLBuffer> spread = [p.device newBufferWithLength:64 * part options:MTLResourceStorageModeShared];
     const unsigned K = 64;
     printf("%-10s %6s %9s %11s %11s %11s %11s %9s\n", "grid", "work", "serial", "conc.+scope", "conc.+list", "2 chains", "no barrier", "fused");
     for (unsigned perCore : {1, 4, 16})
@@ -137,7 +139,7 @@ struct Passes {
               id<MTLBuffer> a = i % 2 ? pong : ping, b = i % 2 ? ping : pong;
               if (barrier == 3) {  // independent passes, no real chain: each reads ping and writes its own part of spread
                 [e setBuffer:ping offset:0 atIndex:0];
-                [e setBuffer:spread offset:size_t(i) * 131072 atIndex:1];
+                [e setBuffer:spread offset:size_t(i) * part atIndex:1];
                 [e setBytes:&work length:4 atIndex:2];
                 Probe::go(e, groups, 128);
                 continue;
@@ -246,6 +248,7 @@ struct Passes {
     }
     double low = 0;
     const double g = p.clock.since(&low);
+    if (g > 0) p.ghz = g;  // for the records below
     const Stat m = statOf(v[0]), a = statOf(v[1]), serial = statOf(v[2]), together = statOf(v[3]), reversed = statOf(v[4]);
     printf("  memory alone %.2f, products alone %.2f, one after the other %.2f; at once, memory first %.2f (%.2f of the sum),\n",
            m.med, a.med, serial.med, together.med, together.med / (m.med + a.med));

@@ -163,7 +163,7 @@ struct Probe {
     for (size_t i = 0; i < bytes / 8; ++i) ((uint64_t *)inL.contents)[i] = (uint64_t(u(random)) << 32 | u(random)) | 1;
   }
   // The sink: each dispatch that may run beside another writes its own region (SINK masks to one region).
-  static constexpr unsigned kSinkRegions = 64, kSinkRegion = 65536 * 4;
+  static constexpr unsigned kSinkRegions = 32, kSinkRegion = (1u << 20) * 4;
   void bindSink(id<MTLComputeCommandEncoder> e, unsigned region = 0, unsigned index = 1) {
     [e setBuffer:sink offset:size_t(region % kSinkRegions) * kSinkRegion atIndex:index];
   }

@@ -13,7 +13,7 @@ kernel void expert_tile(device const half *w [[buffer(0)]], device uint *sink [[
                         threadgroup uint *share [[threadgroup(0)]], uint t [[thread_position_in_threadgroup]],
                         uint tg [[threadgroup_position_in_grid]], uint simd [[simdgroup_index_in_threadgroup]], uint g [[thread_position_in_grid]]) {
   constexpr uint K = 2048, N = 512, RF = TILE_ROWS / 8;
-  uint job = tg, done = 0;
+  uint job = tg;
   while (true) {
     if (MODE == 2) {
       if (t == 0) share[0] = atomic_fetch_add_explicit(next, 1, memory_order_relaxed);
@@ -40,10 +40,9 @@ kernel void expert_tile(device const half *w [[buffer(0)]], device uint *sink [[
     }
     device float *O = out + size_t(j.z) * N + j.y * 64 + simd * 16;
     FULL for (uint i = 0; i < RF; ++i) { simdgroup_store(c[i][0], O + i * 8 * N, N); simdgroup_store(c[i][1], O + i * 8 * N + 8, N); }
-    ++done;
     if (MODE != 2) break;
   }
-  SINK(g, done);
+  // The outputs already keep the work; no checksum.
 }
 // Moving rows of 2048 halfs (4 KB): a threadgroup of 128 copies one row, 32 bytes a thread. dst row i = src row from[i].
 kernel void gather(device const uint4 *src [[buffer(0)]], device uint4 *dst [[buffer(1)]], device const uint *from [[buffer(2)]],

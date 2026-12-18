@@ -78,12 +78,15 @@ struct Experts {
       }
     };
     // The persistent grid's counter must start at zero: every run is timed on its own, after a reset.
-    std::vector<double> v;
+    std::vector<double> v, c;
     for (unsigned r = 0; r <= p.reps; ++r) {
       memset(p.counters.contents, 0, 16);
+      p.clock.start();
       const double t = p.once(encode, mode == 1);
-      if (r) v.push_back(t * 1e3);
+      const double g = p.clock.since();
+      if (r) v.push_back(t * 1e3), c.push_back(t * (g > 0 ? g : p.nominalGhz) * 1e9);
     }
+    p.settle(statOf(v) * 1e-3, statOf(c), 0);  // the clock of these runs, for the record
     return {statOf(v), count, 1.0 - double(used) / row};
   }
 
@@ -127,6 +130,7 @@ struct Experts {
     printf("Moving rows of 4 KB (2048 halfs) between tokens and experts, 512 tokens x %u experts each:\n", TOPK);
     const unsigned T = 512, A = T * TOPK;
     id<MTLBuffer> src = p.buffer(p.big, size_t(A) * 4096 * 2), dst = p.buffer(p.other, size_t(A) * 4096);
+    p.fillHalf(src), p.fillHalf(dst);  // the combining reads them as halfs
     std::vector<uint32_t> inOrder(A), shuffled(A), combineFrom(A);
     for (unsigned i = 0; i < A; ++i) inOrder[i] = i % T, shuffled[i] = i % T, combineFrom[i] = i;
     std::shuffle(shuffled.begin(), shuffled.end(), p.random);

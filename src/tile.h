@@ -11,14 +11,14 @@ struct Tile {
   id<MTLComputePipelineState> pipe(Parts v) {
     return p.pipeline(@"tile", @{@"TILE" : @"1", @"TGLOAD" : @(v.tgload).stringValue, @"STAGE" : @(v.stage).stringValue,
       @"DEVICE" : @(v.device).stringValue, @"DECODE" : @(v.decode).stringValue, @"DOUBLE" : @(v.dbl).stringValue,
-      @"PAD" : @(v.pad).stringValue, @"ACT_MASK" : @"65535", @"WEIGHT_MASK" : @"1048575"});
+      @"PAD" : @(v.pad).stringValue, @"ACT_MASK" : @"65535"});
   }
   // Core cycles a threadgroup step (one 32 x 64 x 32 piece of the tile) and the threadgroups a core holds.
   struct Result { Stat cycles; unsigned resident; unsigned limit; };
   Result run(Parts v, unsigned reserve = 0) {
     if (!acts) {
       acts = p.buffer(acts, size_t(1) << 20);
-      weights = p.buffer(weights, size_t(8) << 20);
+      weights = p.buffer(weights, size_t(16) << 20);
       p.fillHalf(acts), p.fillHalf(weights);  // finite halfs, also where weights' bytes are spread into halfs undecoded
     }
     id<MTLComputePipelineState> q = pipe(v);
@@ -26,6 +26,8 @@ struct Tile {
     const unsigned stage = unsigned(q.staticThreadgroupMemoryLength) + std::max(reserve, 16u);
     const unsigned resident = std::min(limit / 128, 65536 / ((stage + 2047) / 2048 * 2048));
     const unsigned groups = p.cores * std::max(1u, resident) * 4;
+    // Each threadgroup's part of the 16 MB of weights, in uint2s, whole steps of 128.
+    const uint32_t stride = uint32_t((size_t(16) << 20) / 8 / groups / 128 * 128);
     const Stat step = p.perUnit([&](uint32_t n) -> Encode {
       return [=, this](id<MTLComputeCommandEncoder> e) {
         [e setComputePipelineState:q];
@@ -33,6 +35,7 @@ struct Tile {
         p.bindSink(e);
         [e setBytes:&n length:4 atIndex:2];
         [e setBuffer:weights offset:0 atIndex:3];
+        [e setBytes:&stride length:4 atIndex:4];
         [e setThreadgroupMemoryLength:std::max(reserve, 16u) atIndex:0];
         Probe::go(e, groups, 128);
       };
@@ -81,7 +84,8 @@ struct Tile {
   unsigned reserveFor(Parts v, unsigned want) {
     const unsigned stat = unsigned(pipe(v).staticThreadgroupMemoryLength);
     const unsigned total = 65536 / want / 2048 * 2048;
-    if (total < stat + 16 || 65536 / total != want) return 0;
+    // A threadgroup may have at most 32 KB (maxThreadgroupMemoryLength), so one threadgroup a core cannot be forced.
+    if (total > 32768 || total < stat + 16 || 65536 / total != want) return 0;
     return (total - stat) / 16 * 16;
   }
 
@@ -111,13 +115,11 @@ struct Tile {
     printf("%6s %6s %10s %10s %10s %10s %10s %10s %14s %14s\n", "SIMDs", "words", "products", "decoding", "sum", "beside", "same step", "step ahead",
            "beside-prod.", "same-beside");
     for (unsigned simds : {8, 16, 24}) {
-      const Stat prod = mixed(0, 1, simds);
-      const unsigned limitProducts = lastLimit;
       for (unsigned words : {1, 2, 4}) {
         Stat r[5];
-        unsigned limits[5] = {limitProducts};
-        r[0] = prod;
-        for (unsigned mode = 1; mode < 5; ++mode) r[mode] = mixed(mode, words, simds), limits[mode] = lastLimit;
+        unsigned limits[5];
+        double clocks[5];
+        for (unsigned mode = 0; mode < 5; ++mode) r[mode] = mixed(mode, words, simds), limits[mode] = lastLimit, clocks[mode] = p.ghz;
         printf("%6u %6u %s %s %10.1f %s %s %s %14.1f %14.1f\n", simds, words, Probe::fmt(r[0], 1, 10).c_str(), Probe::fmt(r[1], 1, 10).c_str(),
                r[0].med + r[1].med, Probe::fmt(r[2], 1, 10).c_str(), Probe::fmt(r[3], 1, 10).c_str(), Probe::fmt(r[4], 1, 10).c_str(),
                r[2].med - r[0].med, r[3].med - r[2].med);
@@ -125,8 +127,10 @@ struct Tile {
         for (unsigned m = 0; m < 5; ++m) least = std::min(least, limits[m]);
         if (least / 32 < simds) printf("       (a pipeline's thread limit is %u: fewer than %u SIMD groups fit a core)\n", least, simds);
         const char *names[] = {"products alone", "decoding alone", "beside", "same step", "a step ahead"};
-        for (unsigned m = 0; m < 5; ++m)
+        for (unsigned m = 0; m < 5; ++m) {
+          p.ghz = clocks[m];
           p.record("mixed", std::to_string(simds) + " SIMD groups, " + std::to_string(words) + " words, " + names[m], r[m], "core cycles a SIMD group step");
+        }
       }
     }
   }

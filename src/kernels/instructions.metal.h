@@ -99,12 +99,12 @@ kernel void local_memory(device const uint *in [[buffer(0)]], device uint *sink 
   for (uint s = 0; s < steps; ++s) {
     FULL for (uint k = 0; k < 8; ++k) {
       const uint i = (at + lane * STRIDE) & (N - 1);
-      if (WRITE) own[i] = V(s + k + lane); else sum ^= own[i];
+      if (WRITE) own[i] = V(s + k + lane); else sum += own[i];  // a sum, which no repetition cancels
       at += 32 * STRIDE + STEP;
     }
   }
   simdgroup_barrier(mem_flags::mem_threadgroup);
-  FULL for (uint i = 0; i < 4; ++i) sum ^= own[(lane + 32 * i) & (N - 1)];
+  FULL for (uint i = 0; i < 4; ++i) sum += own[(lane + 32 * i) & (N - 1)];
   SINK(g, bits(sum));
 }
 #endif

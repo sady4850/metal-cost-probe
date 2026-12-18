@@ -60,35 +60,37 @@ struct Instructions {
     p.record("clock", "matrix products at the end", rate / 1e12, "T fp32 FMA a second");
   }
 
-  // Core cycles a product with exactly `simds` SIMD groups resident a core: one threadgroup of 32 x simds threads a
-  // core, held alone by reserving 40 KB of threadgroup memory (of 64 KB a core), 8 rounds of the grid.
+  // Core cycles a product with exactly `simds` SIMD groups resident a core (an even number): two threadgroups of
+  // simds / 2 SIMD groups a core, held to two by reserving 32 KB of threadgroup memory each (the most a threadgroup may
+  // have; a core has 64 KB), 8 rounds of the grid.
   Stat resident(unsigned chains, unsigned simds, const char *a = "half", const char *b = "float", const char *c = "float") {
-    return perOp(stepTime(matrix(a, b, c, chains), 'f', simds, 32 * simds, 8, 40960), 4 * chains, simds, 8);
+    return perOp(stepTime(matrix(a, b, c, chains), 'f', simds, 16 * simds, 8, 32768), 4 * chains, simds, 8);
   }
   void matrices() {
     printf("8 x 8 x 8 products, D = A B + C: core cycles a product (4.0 is 128 multiply-adds a cycle)\n");
-    printf("By types, with exactly 1, 4, 8 or 16 SIMD groups resident a core (one threadgroup a core, held alone by reserved\n");
-    printf("threadgroup memory; 8 rounds of the grid):\n");
-    printf("%-20s %7s %9s %9s %9s %9s\n", "A, B, C", "chains", "1 SIMD", "4", "8", "16");
+    printf("By types, with exactly 2, 4, 8 or 16 SIMD groups resident a core (two threadgroups a core, held to two by 32 KB of\n");
+    printf("threadgroup memory each; 8 rounds of the grid):\n");
+    printf("%-20s %7s %9s %9s %9s %9s\n", "A, B, C", "chains", "2 SIMDs", "4", "8", "16");
     struct { const char *a, *b, *c; } types[] = {{"half", "float", "float"}, {"half", "half", "float"}, {"float", "float", "float"}, {"half", "half", "half"}};
     for (auto &t : types)
       for (unsigned chains : {1, 4, 16}) {
         const std::string name = std::string(t.a) + ", " + t.b + ", " + t.c;
         printf("%-20s %7u", name.c_str(), chains);
-        for (unsigned simds : {1, 4, 8, 16}) {
+        for (unsigned simds : {2, 4, 8, 16}) {
           const Stat c = resident(chains, simds, t.a, t.b, t.c);
           printf(" %s", Probe::fmt(c, 2).c_str());
           p.record("matrix", name + ", chains " + std::to_string(chains) + ", " + std::to_string(simds) + " SIMD groups resident", c, "core cycles");
         }
         printf("\n");
       }
-    printf("\nBy SIMD groups a core (half, float, float). 'resident': exactly that many resident, as above. 'one round': a grid\n");
-    printf("of cores x SIMDs threadgroups of 32, so its time is the busiest core's, however the GPU places them.\n");
+    printf("\nBy SIMD groups a core (half, float, float). 'resident': exactly that many resident, as above (even counts only).\n");
+    printf("'one round': a grid of cores x SIMDs threadgroups of 32, so its time is the busiest core's, however the GPU places them.\n");
     printf("%6s %12s %12s %12s %12s\n", "SIMDs", "resident 8ch", "resident 16", "1 round 8ch", "1 round 16");
     for (unsigned simds = 1; simds <= 32; ++simds) {
       printf("%6u", simds);
       for (unsigned v = 0; v < 4; ++v) {
         const unsigned chains = v % 2 ? 16 : 8;
+        if (v < 2 && simds % 2) { printf("   %10s", "-"); continue; }
         const Stat c = v < 2 ? resident(chains, simds) : perOp(stepTime(matrix("half", "float", "float", chains), 'f', simds), 4 * chains, simds);
         printf("   %s", Probe::fmt(c, 2, 10).c_str());
         p.record("matrix geometry", std::to_string(simds) + " SIMD groups, chains " + std::to_string(chains) + (v < 2 ? ", resident" : ", one round"), c, "core cycles");

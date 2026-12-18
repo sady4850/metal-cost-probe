@@ -226,12 +226,15 @@ struct Memory {
     printf("A quantized matrix-vector product: a simple scalar kernel, K = 4096, a 64 MB matrix read once, block scales in\n");
     printf("half, activations read from cache. 'shared rows': every row reads the same activations, so that rows add\n");
     printf("arithmetic but not activation bytes. Outputs are checked against the CPU on 4 columns.\n");
+    printf("(GHz and the pipeline's thread limit are those of the ordinary variant)\n");
     printf("%-30s %6s %10s %10s %14s %8s %10s %10s\n", "weights", "rows", "us", "GB/s", "shared rows us", "GHz", "limit", "check");
     struct F { const char *name; unsigned bits, magic; };
     for (auto f : {F{"4-bit, shift, mask, convert", 4, 0}, F{"4-bit, magic half", 4, 1}, F{"8-bit, as_type<char4>", 8, 0}}) {
       const unsigned K = 4096, blocks = K / 32, bytesCol = blocks * (f.bits == 4 ? 16 : 32);
       const unsigned columns = unsigned((size_t(64) << 20) / bytesCol);
-      id<MTLBuffer> w = p.buffer(p.big, size_t(columns) * bytesCol);
+      // Its own matrix, the same bytes in every run: a fixed pattern of words.
+      id<MTLBuffer> w = [p.device newBufferWithLength:size_t(columns) * bytesCol options:MTLResourceStorageModeShared];
+      for (size_t i = 0; i < w.length / 4; ++i) ((uint32_t *)w.contents)[i] = uint32_t(i * 2654435761u) ^ 0x5bd1e995u;
       id<MTLBuffer> scales = [p.device newBufferWithLength:size_t(columns) * blocks * 2 options:MTLResourceStorageModeShared];
       for (size_t i = 0; i < size_t(columns) * blocks; ++i) ((__fp16 *)scales.contents)[i] = __fp16(0.01f);
       id<MTLBuffer> x = [p.device newBufferWithLength:size_t(16) * K * 2 options:MTLResourceStorageModeShared];
@@ -240,11 +243,11 @@ struct Memory {
       for (unsigned rows : {1, 2, 4, 8, 16}) {
         Stat t[2];
         unsigned limit = 0;
-        double ghz = 0, worst = 0;
+        double ghz = 0, ghzShared = 0, worst = 0;
         for (unsigned shared : {0, 1}) {
           auto pipe = p.pipeline(@"gemv", @{@"GEMV" : @"1", @"ROWS" : @(rows).stringValue, @"BITS" : @(f.bits).stringValue, @"MAGIC" : @(f.magic).stringValue,
                                             @"SHARED_ACTS" : @(shared).stringValue});
-          limit = unsigned(pipe.maxTotalThreadsPerThreadgroup);
+          if (!shared) limit = unsigned(pipe.maxTotalThreadsPerThreadgroup);
           const unsigned simds = p.cores * 32;
           t[shared] = p.timedClocked([=, this](id<MTLComputeCommandEncoder> e) {
             [e setComputePipelineState:pipe];
@@ -256,12 +259,13 @@ struct Memory {
             [e setBuffer:out offset:0 atIndex:5];
             Probe::go(e, simds / 4, 128);
           });
-          if (!shared) ghz = p.ghz;
+          (shared ? ghzShared : ghz) = p.ghz;
           // The CPU's product on 4 columns, decoded the same way; the error relative to the sum of |terms|.
           for (unsigned n = 0; n < 4; ++n)
             for (unsigned r = 0; r < rows; ++r) {
               double sum = 0, mag = 0;
               const __fp16 *xa = (const __fp16 *)x.contents + (shared ? 0 : r) * K;
+              const unsigned shift = shared ? r * 64 : 0;
               for (unsigned b = 0; b < blocks; ++b) {
                 const double scale = double(((const __fp16 *)scales.contents)[size_t(n) * blocks + b]);
                 const uint32_t *words = (const uint32_t *)w.contents + (size_t(n) * bytesCol + b * (bytesCol / blocks)) / 4;
@@ -273,12 +277,13 @@ struct Memory {
                     const unsigned j = k % 8, nib = f.magic ? (j % 2 ? j / 2 + 4 : j / 2) : j;
                     q = double((word >> (4 * nib)) & 15) - 8;
                   }
-                  const double term = q * double(xa[b * 32 + k]) * scale;
+                  const double term = q * double(xa[(b * 32 + k + shift) % K]) * scale;
                   sum += term, mag += std::fabs(term);
                 }
               }
               const double got = ((const float *)out.contents)[size_t(r) * columns + n];
-              worst = std::max(worst, std::fabs(got - sum) / std::max(mag, 1e-9));
+              const double err = std::fabs(got - sum) / std::max(mag, 1e-9);
+              worst = std::isfinite(err) ? std::max(worst, err) : INFINITY;  // a NaN or infinity fails the check
             }
         }
         const double bytes = double(columns) * (bytesCol + blocks * 2);
@@ -288,7 +293,9 @@ struct Memory {
         printf("%-30s %6u %s %s %s %8.3f %10u %10s\n", f.name, rows, Probe::fmt(t[0] * 1e6, 0, 10).c_str(), Probe::fmt(gb, 0, 10).c_str(),
                Probe::fmt(t[1] * 1e6, 0, 14).c_str(), ghz, limit, check);
         if (worst >= 1e-2) printf("       (largest error %.2g of the sum of |terms|)\n", worst);
+        p.ghz = ghz;
         p.record("gemv", std::string(f.name) + ", rows " + std::to_string(rows), gb, "GB/s");
+        p.ghz = ghzShared;
         p.record("gemv", std::string(f.name) + ", rows " + std::to_string(rows) + ", shared rows", t[1] * 1e6, "us");
       }
     }
