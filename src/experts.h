@@ -112,7 +112,9 @@ struct Experts {
             ms[mode] += res.ms.med / 2, perJob[mode] += res.ms.med * 1e3 / res.jobs / 2, loose[mode] |= res.ms.loose();
             if (seed == 0) jobs = res.jobs, padding = res.padding;
             const char *names[] = {"serial", "concurrent", "one grid", "persistent"};
-            p.record("experts", std::string(r.name) + ", seed " + std::to_string(seed) + ", tiles of " + std::to_string(tileRows) + ", " + names[mode], res.ms, "ms");
+            const std::string name = std::string(r.name) + ", seed " + std::to_string(seed) + ", tiles of " + std::to_string(tileRows);
+            p.record("experts", name + ", " + names[mode], res.ms, "ms");
+            if (mode == 0) p.record("experts", name + ", jobs", double(res.jobs), "jobs"), p.record("experts", name + ", padding", res.padding, "share of rows");
           }
         printf("%-28s %5u %6u %7.0f%% %8u", r.name, tileRows, jobs, 100 * padding, hit);
         for (int mode = 0; mode < 4; ++mode) {

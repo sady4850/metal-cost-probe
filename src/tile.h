@@ -89,14 +89,14 @@ struct Tile {
     return (total - stat) / 16 * 16;
   }
 
-  // Core cycles a SIMD group step of the mixed kernel, `simds` SIMD groups held resident a core (threadgroups of 128,
-  // as many a core as the threadgroup memory each reserves allows; 8 rounds of the grid).
-  Stat mixed(unsigned mode, unsigned words, unsigned simds) {
+  // The mixed kernel for one mode: its runs of n steps, with `simds` SIMD groups held resident a core (threadgroups of
+  // 128, as many a core as the threadgroup memory each reserves allows; 8 rounds of the grid).
+  std::function<Encode(uint32_t)> mixedRuns(unsigned mode, unsigned words, unsigned simds) {
     auto q = p.pipeline(@"mixed", @{@"MIXED" : @"1", @"MODE" : @(mode).stringValue, @"WORDS" : @(words).stringValue});
     lastLimit = unsigned(q.maxTotalThreadsPerThreadgroup);
     const unsigned perCore = simds / 4, memory = 65536 / perCore / 2048 * 2048;
     const unsigned groups = p.cores * perCore * 8;
-    const Stat step = p.perUnit([&](uint32_t n) -> Encode {
+    return [=, this](uint32_t n) -> Encode {
       return [=, this](id<MTLComputeCommandEncoder> e) {
         [e setComputePipelineState:q];
         p.bindIn(e, 'u');
@@ -104,8 +104,7 @@ struct Tile {
         [e setThreadgroupMemoryLength:memory atIndex:0];
         Probe::go(e, groups, 128);
       };
-    }, 4096);
-    return p.cycles(step) / (simds * 8);
+    };
   }
   unsigned lastLimit = 0;
   void mixedRun() {
@@ -116,10 +115,15 @@ struct Tile {
            "beside-prod.", "same-beside");
     for (unsigned simds : {8, 16, 24}) {
       for (unsigned words : {1, 2, 4}) {
-        Stat r[5];
+        // The five modes in the same rounds, in a random order each round.
+        std::vector<std::function<Encode(uint32_t)>> ofs;
         unsigned limits[5];
+        for (unsigned mode = 0; mode < 5; ++mode) ofs.push_back(mixedRuns(mode, words, simds)), limits[mode] = lastLimit;
+        const std::vector<Stat> sec = p.perUnitMany(ofs);
+        Stat r[5];
         double clocks[5];
-        for (unsigned mode = 0; mode < 5; ++mode) r[mode] = mixed(mode, words, simds), limits[mode] = lastLimit, clocks[mode] = p.ghz;
+        for (unsigned mode = 0; mode < 5; ++mode) r[mode] = p.manyCycles[mode] / (simds * 8), clocks[mode] = p.manyGhz[mode];
+        (void)sec;
         printf("%6u %6u %s %s %10.1f %s %s %s %14.1f %14.1f\n", simds, words, Probe::fmt(r[0], 1, 10).c_str(), Probe::fmt(r[1], 1, 10).c_str(),
                r[0].med + r[1].med, Probe::fmt(r[2], 1, 10).c_str(), Probe::fmt(r[3], 1, 10).c_str(), Probe::fmt(r[4], 1, 10).c_str(),
                r[2].med - r[0].med, r[3].med - r[2].med);

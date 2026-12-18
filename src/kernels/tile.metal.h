@@ -42,7 +42,8 @@ kernel void tile(device const uint4 *acts [[buffer(0)]], device uint *sink [[buf
         av = acts[(aBase + size_t(s) * 128 * 64) & ACT_MASK];
         wv = weights[wBase + (s * 128) % stride];
       } else {
-        own ^= uint4(s); av = own; wv = own.xy;
+        // Register values that change each step, masked to finite halfs below 1.
+        own ^= uint4(s); av = own & uint4(0x3BFF3BFFu); wv = own.xy & uint2(0x3BFF3BFFu);
       }
       uint4 b0, b1;  // 16 halfs of weights
       if (DECODE == 0) { b0 = uint4(wv, wv.yx); b1 = uint4(wv.yx, wv); }

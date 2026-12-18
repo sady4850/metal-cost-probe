@@ -286,6 +286,62 @@ struct Probe {
     return settle(statOf(slopes), statOf(cycleSlopes), low / (reps * lengths.size()));
   }
   Stat perUnit(const std::function<Encode(uint32_t)> &of) { return perUnit(of, steps(of)); }
+
+  // Several cases compared with each other, measured in the same rounds in a new random order each round, so that a
+  // change of the GPU's state meets them all. Each case keeps its own cycles and clock (manyCycles, manyGhz).
+  std::vector<Stat> manyCycles;
+  std::vector<double> manyGhz;
+  std::vector<Stat> timedMany(const std::vector<Encode> &cases, const std::vector<bool> &concurrent) {
+    const size_t n = cases.size();
+    for (size_t i = 0; i < n; ++i) once(cases[i], concurrent[i]);
+    std::vector<std::vector<double>> t(n), c(n);
+    std::vector<size_t> order(n);
+    std::iota(order.begin(), order.end(), 0);
+    for (unsigned r = 0; r < reps; ++r) {
+      std::shuffle(order.begin(), order.end(), random);
+      for (size_t i : order) {
+        clock.start();
+        const double s = once(cases[i], concurrent[i]);
+        const double g = clock.since();
+        t[i].push_back(s), c[i].push_back(s * (g > 0 ? g : nominalGhz) * 1e9);
+      }
+    }
+    return finishMany(t, c);
+  }
+  // The same for slopes: every round runs each case at its 4 lengths, all in one random order.
+  std::vector<Stat> perUnitMany(const std::vector<std::function<Encode(uint32_t)>> &ofs) {
+    const size_t n = ofs.size();
+    std::vector<uint32_t> ns;
+    for (auto &of : ofs) ns.push_back(std::max(steps(of), 4u));
+    for (size_t i = 0; i < n; ++i) once(ofs[i](ns[i]));
+    std::vector<std::pair<size_t, uint32_t>> runs;
+    for (size_t i = 0; i < n; ++i) for (uint32_t k = 1; k <= 4; ++k) runs.push_back({i, ns[i] * k / 4});
+    std::vector<std::vector<double>> slopes(n), cycleSlopes(n);
+    for (unsigned r = 0; r < reps; ++r) {
+      std::shuffle(runs.begin(), runs.end(), random);
+      std::vector<std::vector<double>> x(n), y(n), c(n);
+      for (auto [i, l] : runs) {
+        clock.start();
+        const double s = once(ofs[i](l));
+        const double g = clock.since();
+        x[i].push_back(l), y[i].push_back(s), c[i].push_back(s * (g > 0 ? g : nominalGhz) * 1e9);
+      }
+      for (size_t i = 0; i < n; ++i) slopes[i].push_back(slopeOf(x[i], y[i])), cycleSlopes[i].push_back(slopeOf(x[i], c[i]));
+    }
+    return finishMany(slopes, cycleSlopes);
+  }
+  std::vector<Stat> finishMany(const std::vector<std::vector<double>> &t, const std::vector<std::vector<double>> &c) {
+    std::vector<Stat> out;
+    manyCycles.clear(), manyGhz.clear();
+    for (size_t i = 0; i < t.size(); ++i) {
+      const Stat s = statOf(t[i]), cs = statOf(c[i]);
+      out.push_back(s), manyCycles.push_back(cs);
+      const double g = s.med > 0 && cs.med > 0 ? cs.med / s.med / 1e9 : nominalGhz;
+      manyGhz.push_back(g);
+      if (clock.works()) minGhz = std::min(minGhz, g), maxGhz = std::max(maxGhz, g);
+    }
+    return out;
+  }
   Stat timedClocked(const Encode &encode, bool concurrent = false) { return timed(encode, concurrent); }
   // A line under a table: the clocks its figures were measured at.
   void clockNote() {
@@ -303,7 +359,10 @@ struct Probe {
   void record(const std::string &test, const std::string &what, Stat v, const char *unit) {
     if (csv) fprintf(csv, "%s,\"%s\",%.5g,%s,%.5g,%.5g,%.4g\n", test.c_str(), what.c_str(), v.med, unit, v.lo, v.hi, ghz);
   }
-  void record(const std::string &test, const std::string &what, double v, const char *unit) { record(test, what, Stat{v, v, v}, unit); }
+  // A point estimate (a slope over variants, a difference): no quartiles of its own.
+  void record(const std::string &test, const std::string &what, double v, const char *unit) {
+    if (csv) fprintf(csv, "%s,\"%s\",%.5g,%s,,,%.4g\n", test.c_str(), what.c_str(), v, unit, ghz);
+  }
   // A figure for a table: the median, marked ~ when its quartiles lie more than 3% apart.
   static std::string fmt(Stat s, int decimals = 1, int width = 9) {
     char b[64];

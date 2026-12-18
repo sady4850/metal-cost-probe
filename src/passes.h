@@ -104,12 +104,12 @@ struct Passes {
     const Stat full = inverse(many, p.timedClocked([&](id<MTLComputeCommandEncoder> e) { encodePass(e, q, many, n); }));
     for (double rounds : {0.25, 0.5, 1.0, 1.0 + 1.0 / (fit * p.cores), 1.25, 1.5, 2.0, 2.0 + 1.0 / (fit * p.cores), 3.0, 4.0, 8.0, 16.0}) {
       const unsigned groups = unsigned(rounds * fit * p.cores + 0.5);
-      Stat r[2];
-      for (unsigned c : {0, 1})
-        r[c] = inverse(groups * 24.0, p.timedClocked([&](id<MTLComputeCommandEncoder> e) { for (unsigned i = 0; i < 24; ++i) encodePass(e, q, groups, n, i); }, c)) / full.med;
+      Encode e24 = [&, groups](id<MTLComputeCommandEncoder> e) { for (unsigned i = 0; i < 24; ++i) encodePass(e, q, groups, n, i); };
+      const std::vector<Stat> t = p.timedMany({e24, e24}, {false, true});
+      const Stat r[2] = {inverse(groups * 24.0, t[0]) / full.med, inverse(groups * 24.0, t[1]) / full.med};
       printf("%16.2f %12u %s %s\n", rounds, groups, Probe::fmt(r[0], 2, 12).c_str(), Probe::fmt(r[1], 2, 12).c_str());
-      p.record("tail", std::to_string(groups) + " threadgroups, serial", r[0], "of the full rate");
-      p.record("tail", std::to_string(groups) + " threadgroups, concurrent", r[1], "of the full rate");
+      p.ghz = p.manyGhz[0], p.record("tail", std::to_string(groups) + " threadgroups, serial", r[0], "of the full rate");
+      p.ghz = p.manyGhz[1], p.record("tail", std::to_string(groups) + " threadgroups, concurrent", r[1], "of the full rate");
     }
   }
 
@@ -153,33 +153,34 @@ struct Passes {
             }
           };
         };
-        const Stat serial = p.timedClocked(chain(0)) / K * 1e6, scope = p.timedClocked(chain(1), true) / K * 1e6,
-                   list = p.timedClocked(chain(2), true) / K * 1e6, none = p.timedClocked(chain(3), true) / K * 1e6;
-        const Stat two = p.timedClocked([=, this](id<MTLComputeCommandEncoder> e) {
+        const Encode twoChains = [=, this](id<MTLComputeCommandEncoder> e) {
           [e setComputePipelineState:link];
           for (unsigned i = 0; i < K / 2; ++i) {
             bind(e, i % 2 ? pong : ping, i % 2 ? ping : pong);
             bind(e, i % 2 ? pong2 : ping2, i % 2 ? ping2 : pong2);
             [e memoryBarrierWithScope:MTLBarrierScopeBuffers];
           }
-        }, true) / K * 1e6;
+        };
         const uint32_t count = K;
-        const Stat fused = p.timedClocked([=, this](id<MTLComputeCommandEncoder> e) {
+        const Encode fusedChain = [=, this](id<MTLComputeCommandEncoder> e) {
           [e setComputePipelineState:links];
           [e setBuffer:ping offset:0 atIndex:0];
           [e setBuffer:pong offset:0 atIndex:1];
           [e setBytes:&work length:4 atIndex:2];
           [e setBytes:&count length:4 atIndex:3];
           Probe::go(e, groups, 128);
-        }) / K * 1e6;
+        };
+        // The six forms in the same rounds, in a random order each round.
+        const std::vector<Stat> t = p.timedMany({chain(0), chain(1), chain(2), twoChains, chain(3), fusedChain}, {false, true, true, true, true, false});
+        const Stat serial = t[0] / K * 1e6, scope = t[1] / K * 1e6, list = t[2] / K * 1e6, two = t[3] / K * 1e6, none = t[4] / K * 1e6, fused = t[5] / K * 1e6;
         char grid[32];
         snprintf(grid, sizeof grid, "%u a core", perCore);
         printf("%-10s %6u %s %s %s %s %s %s\n", grid, work, Probe::fmt(serial, 2, 9).c_str(), Probe::fmt(scope, 2, 11).c_str(), Probe::fmt(list, 2, 11).c_str(),
                Probe::fmt(two, 2, 11).c_str(), Probe::fmt(none, 2, 11).c_str(), Probe::fmt(fused, 2, 9).c_str());
         const std::string name = std::to_string(perCore) + " threadgroups a core, work " + std::to_string(work);
-        p.record("chain", name + ", serial", serial, "us a pass"), p.record("chain", name + ", concurrent, scope barrier", scope, "us a pass");
-        p.record("chain", name + ", concurrent, resource barrier", list, "us a pass"), p.record("chain", name + ", two chains, one barrier a pair", two, "us a pass");
-        p.record("chain", name + ", independent, no barrier", none, "us a pass"), p.record("chain", name + ", fused", fused, "us a pass");
+        const char *names[] = {"serial", "concurrent, scope barrier", "concurrent, resource barrier", "two chains, one barrier a pair", "independent, no barrier", "fused"};
+        const Stat all[] = {serial, scope, list, two, none, fused};
+        for (unsigned k = 0; k < 6; ++k) p.ghz = p.manyGhz[k], p.record("chain", name + ", " + names[k], all[k], "us a pass");
       }
   }
 
@@ -237,26 +238,20 @@ struct Passes {
       [e setBytes:&n length:4 atIndex:2];
       Probe::go(e, p.cores * 16, 32);
     };
-    // Five cases take turns, so that a change of the GPU's state meets them all; the median of the rounds.
-    std::vector<double> v[5];
-    p.clock.start();
-    for (unsigned k = 0; k < 4 * p.reps + 1; ++k) {
-      const double t[5] = {p.once(memory), p.once(arithmetic), p.once([&](id<MTLComputeCommandEncoder> e) { memory(e); arithmetic(e); }),
-                           p.once([&](id<MTLComputeCommandEncoder> e) { memory(e); arithmetic(e); }, true),
-                           p.once([&](id<MTLComputeCommandEncoder> e) { arithmetic(e); memory(e); }, true)};
-      for (unsigned i = 0; k && i < 5; ++i) v[i].push_back(t[i] * 1e3);
-    }
-    double low = 0;
-    const double g = p.clock.since(&low);
-    if (g > 0) p.ghz = g;  // for the records below
-    const Stat m = statOf(v[0]), a = statOf(v[1]), serial = statOf(v[2]), together = statOf(v[3]), reversed = statOf(v[4]);
+    // Five cases in the same rounds, in a random order each round; each keeps its own clock.
+    const std::vector<Stat> v = p.timedMany({memory, arithmetic, [&](id<MTLComputeCommandEncoder> e) { memory(e); arithmetic(e); },
+                                             [&](id<MTLComputeCommandEncoder> e) { memory(e); arithmetic(e); },
+                                             [&](id<MTLComputeCommandEncoder> e) { arithmetic(e); memory(e); }},
+                                            {false, false, false, true, true});
+    const Stat m = v[0] * 1e3, a = v[1] * 1e3, serial = v[2] * 1e3, together = v[3] * 1e3, reversed = v[4] * 1e3;
     printf("  memory alone %.2f, products alone %.2f, one after the other %.2f; at once, memory first %.2f (%.2f of the sum),\n",
            m.med, a.med, serial.med, together.med, together.med / (m.med + a.med));
-    printf("  products first %.2f (%.2f of the sum); the longer alone is %.2f of the sum. Clock %.3f GHz on average.\n",
-           reversed.med, reversed.med / (m.med + a.med), std::max(m.med, a.med) / (m.med + a.med), g);
-    p.record("overlap", "memory alone", m, "ms"), p.record("overlap", "products alone", a, "ms");
-    p.record("overlap", "one after the other", serial, "ms"), p.record("overlap", "at once, memory first", together, "ms");
-    p.record("overlap", "at once, products first", reversed, "ms");
+    printf("  products first %.2f (%.2f of the sum); the longer alone is %.2f of the sum. Clocks %.3f-%.3f GHz.\n",
+           reversed.med, reversed.med / (m.med + a.med), std::max(m.med, a.med) / (m.med + a.med),
+           *std::min_element(p.manyGhz.begin(), p.manyGhz.end()), *std::max_element(p.manyGhz.begin(), p.manyGhz.end()));
+    const char *names[] = {"memory alone", "products alone", "one after the other", "at once, memory first", "at once, products first"};
+    const Stat all[] = {m, a, serial, together, reversed};
+    for (unsigned k = 0; k < 5; ++k) p.ghz = p.manyGhz[k], p.record("overlap", names[k], all[k], "ms");
   }
 
   void run() {

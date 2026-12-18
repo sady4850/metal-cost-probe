@@ -73,30 +73,36 @@ struct Memory {
     for (size_t window : windows) {
       const Stat sr = window <= (size_t(64) << 20) ? stream("uint4", 16, true, false, window, 16, G) : Stat{};
       const double ghzShared = p.ghz;
+      if (sr.med > 0) p.record("bandwidth", "shared read " + Probe::size(window), sr, "GB/s");
       const bool privateFits = window >= size_t(p.cores) * 16 * 512;
       const Stat pr = privateFits ? stream("uint4", 16, false, false, window, 16, G) : Stat{};
       const double ghzPrivate = p.ghz;
+      if (pr.med > 0) p.record("bandwidth", "private read " + Probe::size(window), pr, "GB/s");
       const Stat pw = privateFits ? stream("uint4", 16, false, true, window, 16, G) : Stat{};
+      if (pw.med > 0) p.record("bandwidth", "private write " + Probe::size(window), pw, "GB/s");
       auto cell = [](Stat s, int w) { char b[32]; if (s.med > 0) return Probe::fmt(s, 0, w); snprintf(b, sizeof b, "%*s", w, "-"); return std::string(b); };
       auto perCycle = [&](Stat s, double g) { char b[32]; if (s.med > 0) snprintf(b, sizeof b, "%14.1f", s.med / p.cores / g); else snprintf(b, sizeof b, "%14s", "-"); return std::string(b); };
       printf("%10s %s %s %s %s %s\n", Probe::size(window).c_str(), cell(sr, 12).c_str(), cell(pr, 12).c_str(), cell(pw, 12).c_str(),
              perCycle(sr, ghzShared).c_str(), perCycle(pr, ghzPrivate).c_str());
-      if (sr.med > 0) p.record("bandwidth", "shared read " + Probe::size(window), sr, "GB/s");
-      if (pr.med > 0) p.record("bandwidth", "private read " + Probe::size(window), pr, "GB/s"), p.record("bandwidth", "private write " + Probe::size(window), pw, "GB/s");
     }
     printf("\nOne cold pass, timed alone after reading 256 MB of another buffer (private slices, 16 SIMD groups a core):\n");
     for (size_t mb : {64, 256, 512}) {
       const size_t window = mb << 20;
-      std::vector<double> r, wr;
+      std::vector<double> r, wr, gr, gw;
       for (unsigned i = 0; i < p.reps; ++i) {
         evict();
-        r.push_back(coldPass(false, window));
+        p.clock.start();
+        r.push_back(coldPass(false, window)), gr.push_back(p.clock.since());
         evict();
-        wr.push_back(coldPass(true, window));
+        p.clock.start();
+        wr.push_back(coldPass(true, window)), gw.push_back(p.clock.since());
       }
       const Stat sr = statOf(r), sw = statOf(wr);
+      p.ghz = statOf(gr).med;
+      p.record("bandwidth", "cold read " + Probe::size(window), sr, "GB/s");
+      p.ghz = statOf(gw).med;
+      p.record("bandwidth", "cold write " + Probe::size(window), sw, "GB/s");
       printf("  %6s: read %s GB/s, write %s GB/s\n", Probe::size(window).c_str(), Probe::fmt(sr, 0, 6).c_str(), Probe::fmt(sw, 0, 6).c_str());
-      p.record("bandwidth", "cold read " + Probe::size(window), sr, "GB/s"), p.record("bandwidth", "cold write " + Probe::size(window), sw, "GB/s");
     }
   }
 
@@ -239,27 +245,34 @@ struct Memory {
       for (size_t i = 0; i < size_t(columns) * blocks; ++i) ((__fp16 *)scales.contents)[i] = __fp16(0.01f);
       id<MTLBuffer> x = [p.device newBufferWithLength:size_t(16) * K * 2 options:MTLResourceStorageModeShared];
       for (size_t i = 0; i < size_t(16) * K; ++i) ((__fp16 *)x.contents)[i] = __fp16(0.5f + (i % 7) * 0.01f);
-      id<MTLBuffer> out = [p.device newBufferWithLength:size_t(16) * columns * 4 options:MTLResourceStorageModeShared];
+      id<MTLBuffer> out[2] = {[p.device newBufferWithLength:size_t(16) * columns * 4 options:MTLResourceStorageModeShared],
+                              [p.device newBufferWithLength:size_t(16) * columns * 4 options:MTLResourceStorageModeShared]};
       for (unsigned rows : {1, 2, 4, 8, 16}) {
         Stat t[2];
         unsigned limit = 0;
         double ghz = 0, ghzShared = 0, worst = 0;
+        // The two variants are timed in the same rounds, in a random order each round; each writes its own outputs.
+        std::vector<Encode> cases;
         for (unsigned shared : {0, 1}) {
           auto pipe = p.pipeline(@"gemv", @{@"GEMV" : @"1", @"ROWS" : @(rows).stringValue, @"BITS" : @(f.bits).stringValue, @"MAGIC" : @(f.magic).stringValue,
                                             @"SHARED_ACTS" : @(shared).stringValue});
           if (!shared) limit = unsigned(pipe.maxTotalThreadsPerThreadgroup);
           const unsigned simds = p.cores * 32;
-          t[shared] = p.timedClocked([=, this](id<MTLComputeCommandEncoder> e) {
+          id<MTLBuffer> o = out[shared];
+          cases.push_back([=, this](id<MTLComputeCommandEncoder> e) {
             [e setComputePipelineState:pipe];
             [e setBuffer:w offset:0 atIndex:0];
             p.bindSink(e);
             [e setBytes:&columns length:4 atIndex:2];
             [e setBuffer:scales offset:0 atIndex:3];
             [e setBuffer:x offset:0 atIndex:4];
-            [e setBuffer:out offset:0 atIndex:5];
+            [e setBuffer:o offset:0 atIndex:5];
             Probe::go(e, simds / 4, 128);
           });
-          (shared ? ghzShared : ghz) = p.ghz;
+        }
+        const std::vector<Stat> both = p.timedMany(cases, {false, false});
+        t[0] = both[0], t[1] = both[1], ghz = p.manyGhz[0], ghzShared = p.manyGhz[1];
+        for (unsigned shared : {0, 1}) {
           // The CPU's product on 4 columns, decoded the same way; the error relative to the sum of |terms|.
           for (unsigned n = 0; n < 4; ++n)
             for (unsigned r = 0; r < rows; ++r) {
@@ -281,7 +294,7 @@ struct Memory {
                   sum += term, mag += std::fabs(term);
                 }
               }
-              const double got = ((const float *)out.contents)[size_t(r) * columns + n];
+              const double got = ((const float *)out[shared].contents)[size_t(r) * columns + n];
               const double err = std::fabs(got - sum) / std::max(mag, 1e-9);
               worst = std::isfinite(err) ? std::max(worst, err) : INFINITY;  // a NaN or infinity fails the check
             }
