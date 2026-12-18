@@ -168,6 +168,8 @@ struct Instructions {
         for (auto &d : done)
           if (d.first == o.minus) alone[0] = cost[0] - d.second.first, alone[1] = cost[1] - d.second.second;
       done.push_back({o.name, {cost[0], cost[1]}});
+      // An add merges into the chain step's own add, so this method cannot see its latency.
+      if (cost[1] < 0.5) cost[1] = NAN, alone[1] = NAN, nonlinear += " (latency merged into the chain's step)";
       auto cell = [](double v) { char b[32]; if (std::isnan(v)) snprintf(b, sizeof b, "%11s", "-"); else snprintf(b, sizeof b, "%11.2f", v); return std::string(b); };
       printf("%-34s %s %s %s %s%s\n", o.name, cell(cost[0]).c_str(), cell(alone[0]).c_str(), cell(cost[1]).c_str(), cell(alone[1]).c_str(), nonlinear.c_str());
       p.record("scalar", std::string(o.name) + ", throughput", cost[0], "core cycles a SIMD group");
