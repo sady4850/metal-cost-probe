@@ -38,8 +38,10 @@ kernel void latency(device const T *in [[buffer(0)]], device uint *sink [[buffer
 
 #ifdef MATRIX
 // CHAINS independent accumulators a SIMD group, each adding an 8 x 8 x 8 product a step.
+// Threadgroup memory reserved at dispatch (`reserve`) can hold the threadgroups a core runs to one.
 kernel void product(device const float *in [[buffer(0)]], device uint *sink [[buffer(1)]], constant uint &steps [[buffer(2)]],
-                    uint t [[thread_position_in_grid]]) {
+                    threadgroup float *reserve [[threadgroup(0)]], uint t [[thread_position_in_grid]]) {
+  if (steps == 0xFFFFFFFFu) reserve[0] = 1;
   TA a[2]; TB b[2]; TC c[CHAINS];
   FULL for (uint i = 0; i < 2; ++i) { a[i] = TA(in[i * 7 + 1]); b[i] = TB(in[i * 11 + 3]); }
   FULL for (uint i = 0; i < CHAINS; ++i) c[i] = TC(in[i + 20]);

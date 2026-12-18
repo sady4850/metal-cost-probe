@@ -60,34 +60,38 @@ struct Instructions {
     p.record("clock", "matrix products at the end", rate / 1e12, "T fp32 FMA a second");
   }
 
+  // Core cycles a product with exactly `simds` SIMD groups resident a core: one threadgroup of 32 x simds threads a
+  // core, held alone by reserving 40 KB of threadgroup memory (of 64 KB a core), 8 rounds of the grid.
+  Stat resident(unsigned chains, unsigned simds, const char *a = "half", const char *b = "float", const char *c = "float") {
+    return perOp(stepTime(matrix(a, b, c, chains), 'f', simds, 32 * simds, 8, 40960), 4 * chains, simds, 8);
+  }
   void matrices() {
     printf("8 x 8 x 8 products, D = A B + C: core cycles a product (4.0 is 128 multiply-adds a cycle)\n");
-    printf("By types, threadgroups of 32 threads (one SIMD group), 8 rounds of the grid:\n");
+    printf("By types, with exactly 1, 4, 8 or 16 SIMD groups resident a core (one threadgroup a core, held alone by reserved\n");
+    printf("threadgroup memory; 8 rounds of the grid):\n");
     printf("%-20s %7s %9s %9s %9s %9s\n", "A, B, C", "chains", "1 SIMD", "4", "8", "16");
     struct { const char *a, *b, *c; } types[] = {{"half", "float", "float"}, {"half", "half", "float"}, {"float", "float", "float"}, {"half", "half", "half"}};
     for (auto &t : types)
       for (unsigned chains : {1, 4, 16}) {
-        id<MTLComputePipelineState> pipe = matrix(t.a, t.b, t.c, chains);
         const std::string name = std::string(t.a) + ", " + t.b + ", " + t.c;
         printf("%-20s %7u", name.c_str(), chains);
         for (unsigned simds : {1, 4, 8, 16}) {
-          const Stat c = perOp(stepTime(pipe, 'f', simds, 32, 8), 4 * chains, simds, 8);
+          const Stat c = resident(chains, simds, t.a, t.b, t.c);
           printf(" %s", Probe::fmt(c, 2).c_str());
-          p.record("matrix", name + ", chains " + std::to_string(chains) + ", SIMD groups " + std::to_string(simds), c, "core cycles");
+          p.record("matrix", name + ", chains " + std::to_string(chains) + ", " + std::to_string(simds) + " SIMD groups resident", c, "core cycles");
         }
         printf("\n");
       }
-    printf("\nBy SIMD groups a core (half, float, float): threadgroups of 32 or 128 threads; one round of the grid, or 8\n");
-    printf("%6s %11s %11s %11s %11s %11s %11s\n", "SIMDs", "8ch tg32", "16ch tg32", "8ch 8 rnds", "16ch 8rnds", "8ch tg128", "16ch tg128");
+    printf("\nBy SIMD groups a core (half, float, float). 'resident': exactly that many resident, as above. 'one round': a grid\n");
+    printf("of cores x SIMDs threadgroups of 32, so its time is the busiest core's, however the GPU places them.\n");
+    printf("%6s %12s %12s %12s %12s\n", "SIMDs", "resident 8ch", "resident 16", "1 round 8ch", "1 round 16");
     for (unsigned simds = 1; simds <= 32; ++simds) {
       printf("%6u", simds);
-      for (unsigned v = 0; v < 6; ++v) {
-        const unsigned chains = v % 2 ? 16 : 8, threads = v >= 4 ? 128 : 32, rounds = v / 2 == 1 ? 8 : 1;
-        if (threads == 128 && simds % 4) { printf(" %11s", "-"); continue; }
-        const Stat c = perOp(stepTime(matrix("half", "float", "float", chains), 'f', simds, threads, rounds), 4 * chains, simds, rounds);
-        printf("  %s", Probe::fmt(c, 2, 10).c_str());
-        p.record("matrix geometry", std::to_string(simds) + " SIMD groups, chains " + std::to_string(chains) + ", threadgroups of " +
-                 std::to_string(threads) + ", rounds " + std::to_string(rounds), c, "core cycles");
+      for (unsigned v = 0; v < 4; ++v) {
+        const unsigned chains = v % 2 ? 16 : 8;
+        const Stat c = v < 2 ? resident(chains, simds) : perOp(stepTime(matrix("half", "float", "float", chains), 'f', simds), 4 * chains, simds);
+        printf("   %s", Probe::fmt(c, 2, 10).c_str());
+        p.record("matrix geometry", std::to_string(simds) + " SIMD groups, chains " + std::to_string(chains) + (v < 2 ? ", resident" : ", one round"), c, "core cycles");
       }
       printf("\n");
     }
@@ -149,12 +153,14 @@ struct Instructions {
       std::string nonlinear;
       cost[0] = line(@"op", @{@"OPERATION" : @(o.op), @"T" : @(o.t), @"CHAINS" : @"4"}, o.type, 48, 32.0, nonlinear);
       const bool integer = o.type == 'u' || o.type == 'l';
-      NSString *step = integer ? @"(x * x + 2)" : [NSString stringWithFormat:@"fma(x, x, %s(-0.5))", o.t];
+      // Not linear, and nothing the expression could merge into (as x * x + 2 took in an add).
+      NSString *step = integer ? (o.type == 'l' ? @"((x ^ (x >> 7)) + 0x9E3779B97F4A7C15ul)" : @"((x ^ (x >> 7)) + 0x9E3779B9u)")
+                               : [NSString stringWithFormat:@"fma(x, x, %s(-0.5))", o.t];
       const std::string key = o.t;
       if (!stepAlone.count(key)) {
         std::string ignore;
         stepAlone[key] = line(@"latency", @{@"LATENCY_OP" : @"x", @"STEP" : step, @"T" : @(o.t)}, o.type, 1, 4.0, ignore);
-        printf("%-34s %11s %11s %11.2f %11s   (the step the latency chain adds)\n", (std::string(o.t) + (integer ? " x x + 2" : " x x - 0.5")).c_str(), "", "", stepAlone[key], "");
+        printf("%-34s %11s %11s %11.2f %11s   (the step the latency chain adds)\n", (std::string(o.t) + (integer ? " (x ^ x >> 7) + c" : " x x - 0.5")).c_str(), "", "", stepAlone[key], "");
       }
       cost[1] = line(@"latency", @{@"LATENCY_OP" : @(o.op), @"STEP" : step, @"T" : @(o.t)}, o.type, 1, 4.0, nonlinear) - stepAlone[key];
       double alone[2] = {NAN, NAN};

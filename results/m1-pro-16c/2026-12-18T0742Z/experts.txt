@@ -1,0 +1,29 @@
+clock: nominal 1.296 GHz (the top of the system's table of GPU states); matrix products: 1.85 T fp32 multiply-adds a second
+at a measured 0.972 GHz (83% of the time below the top state): 93% of 128 a core and cycle at the measured clock
+
+Expert work: 64 experts of 2048 x 512 half weights (2 MB each), top-8 routing; a job is a tile of rows x 64 columns over
+all of K. ms for the whole layer, and us a job, by how the jobs are dispatched:
+routing                       rows   jobs  padding  experts       serial   concurrent     one grid   persistent
+512 tokens, uniform             32   1232      17%       64     5.28/4.3     2.48/2.0     2.43/2.0     2.44/2.0
+512 tokens, uniform              8   4312       5%       64     6.51/1.5     6.92/1.6     6.92/1.6     6.35/1.5
+512 tokens, Zipf 1.2            32   1272      19%       64     5.88/4.6     2.55/2.0     2.52/2.0     2.55/2.0
+512 tokens, Zipf 1.2             8   4328       5%       64     6.57/1.5     6.96/1.6     6.95/1.6     6.37/1.5
+64 tokens, uniform              32    512      75%       64     5.05/9.9    1.08~/2.1    1.09~/2.1     1.03/2.0
+64 tokens, uniform               8    704      27%       64    1.82~/2.6     1.15/1.6     1.15/1.6     1.04/1.5
+8 tokens, uniform               32    328      95%       41    3.37/10.3    0.71~/2.2     0.68/2.1    0.67~/2.1
+8 tokens, uniform                8    328      80%       41    1.17~/3.6     0.54/1.7     0.54/1.6     0.50/1.5
+8 tokens, Zipf 1.2              32    280      94%       35    2.77~/9.9    0.62~/2.2     0.59/2.1     0.59/2.1
+8 tokens, Zipf 1.2               8    280      77%       35     0.96/3.4     0.47/1.7     0.46/1.6     0.43/1.5
+1 token                         32     64      97%        8     0.58/9.1    0.15~/2.3     0.15/2.3     0.15/2.3
+1 token                          8     64      88%        8     0.21/3.3    0.11~/1.7     0.10/1.6     0.10/1.6
+(cells: ms for the layer / us a job; rows: the tile's rows; padding: rows computed for no token)
+(clock during these measurements: 1.149-1.296 GHz; cycles are at the measured clock)
+
+Moving rows of 4 KB (2048 halfs) between tokens and experts, 512 tokens x 8 experts each:
+  gather, tokens in order                      90~ us,   371~ GB/s read and written
+  gather, tokens in random order               87  us,   384  GB/s read and written
+  combine 8 rows a token, rows in order        56~ us,   338~ GB/s read and written
+  combine 8 rows a token, rows scattered       57  us,   334  GB/s read and written
+(clock during these measurements: 1.258-1.296 GHz; cycles are at the measured clock)
+
+clock check at the end: matrix products 2.60 T a second at 1.296 GHz measured, 98% of 128 a core and cycle
