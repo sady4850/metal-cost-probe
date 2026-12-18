@@ -26,85 +26,96 @@ struct Experts {
   }
 
   struct Result { Stat ms; unsigned jobs; double padding; };
+  id<MTLBuffer> acts = nil, outs = nil;
   // mode 0 serial dispatches an expert, 1 the same in a concurrent encoder, 2 one grouped grid, 3 a persistent grid.
+  // Rows are grouped by expert, each expert's padded to whole tiles.
   Result run(const std::vector<unsigned> &rows, unsigned tileRows, int mode) {
     weights = p.buffer(weights, size_t(E) * K * N * 2);
+    if (!acts) {
+      p.fillHalf(weights);
+      acts = [p.device newBufferWithLength:size_t(8192) * K * 2 options:MTLResourceStorageModeShared];
+      p.fillHalf(acts);
+      outs = [p.device newBufferWithLength:size_t(8192) * N * 4 options:MTLResourceStorageModePrivate];
+    }
     std::vector<uint32_t> jobs;
-    std::vector<std::pair<unsigned, unsigned>> perExpert;  // expert, jobs
-    unsigned used = 0, padded = 0;
+    struct Expert { unsigned e, first, tiles; };
+    std::vector<Expert> perExpert;
+    unsigned used = 0, row = 0;
     for (unsigned e = 0; e < E; ++e) {
       if (!rows[e]) continue;
       const unsigned tiles = (rows[e] + tileRows - 1) / tileRows;
-      used += rows[e], padded += tiles * tileRows;
-      perExpert.push_back({e, tiles * BLOCKS});
-      for (unsigned i = 0; i < tiles * BLOCKS; ++i) jobs.push_back(e), jobs.push_back(i % BLOCKS);
+      used += rows[e];
+      perExpert.push_back({e, row, tiles});
+      for (unsigned i = 0; i < tiles * BLOCKS; ++i) jobs.insert(jobs.end(), {e, i % BLOCKS, row + i / BLOCKS * tileRows, 0});
+      row += tiles * tileRows;
     }
-    const unsigned count = unsigned(jobs.size() / 2);
+    const unsigned count = unsigned(jobs.size() / 4);
     id<MTLBuffer> table = [p.device newBufferWithBytes:jobs.data() length:jobs.size() * 4 options:MTLResourceStorageModeShared];
     const int kernelMode = mode <= 1 ? 0 : mode == 2 ? 1 : 2;
     auto q = p.pipeline(@"expert_tile", @{@"EXPERTS" : @"1", @"TILE_ROWS" : @(tileRows).stringValue, @"MODE" : @(kernelMode).stringValue});
     const unsigned resident = std::max(1u, unsigned(q.maxTotalThreadsPerThreadgroup) / 128);
-    const Stat t = p.timedClocked([&](id<MTLComputeCommandEncoder> e) {
+    auto encode = [&](id<MTLComputeCommandEncoder> e) {
       [e setComputePipelineState:q];
       [e setBuffer:weights offset:0 atIndex:0];
-      [e setBuffer:p.sink offset:0 atIndex:1];
       [e setBuffer:table offset:0 atIndex:3];
       [e setBuffer:p.counters offset:0 atIndex:4];
+      [e setBuffer:acts offset:0 atIndex:5];
+      [e setBuffer:outs offset:0 atIndex:6];
       [e setThreadgroupMemoryLength:16 atIndex:0];
       if (mode <= 1) {
-        for (auto [ex, n] : perExpert) {
-          const uint32_t cfg[4] = {ex, n, 0, 0};
+        unsigned region = 0;
+        for (auto &x : perExpert) {
+          const uint32_t cfg[4] = {x.e, x.tiles * BLOCKS, x.first, 0};
           [e setBytes:cfg length:16 atIndex:2];
-          Probe::go(e, n, 128);
+          p.bindSink(e, region++);
+          Probe::go(e, x.tiles * BLOCKS, 128);
         }
       } else {
         const uint32_t cfg[4] = {0, count, 0, 0};
         [e setBytes:cfg length:16 atIndex:2];
-        if (mode == 3) memset(p.counters.contents, 0, 16);
+        p.bindSink(e);
         Probe::go(e, mode == 2 ? count : std::min(count, p.cores * resident), 128);
       }
-    }, mode == 1);
-    if (mode == 3) {
-      // The counter must start at zero for every run: time each run on its own.
-      std::vector<double> v;
-      for (unsigned r = 0; r < p.reps; ++r) {
-        memset(p.counters.contents, 0, 16);
-        v.push_back(p.once([&](id<MTLComputeCommandEncoder> e) {
-          [e setComputePipelineState:q];
-          [e setBuffer:weights offset:0 atIndex:0];
-          [e setBuffer:p.sink offset:0 atIndex:1];
-          const uint32_t cfg[4] = {0, count, 0, 0};
-          [e setBytes:cfg length:16 atIndex:2];
-          [e setBuffer:table offset:0 atIndex:3];
-          [e setBuffer:p.counters offset:0 atIndex:4];
-          [e setThreadgroupMemoryLength:16 atIndex:0];
-          Probe::go(e, std::min(count, p.cores * resident), 128);
-        }));
-      }
-      return {statOf(v) * 1e3, count, 1.0 - double(used) / padded};
+    };
+    // The persistent grid's counter must start at zero: every run is timed on its own, after a reset.
+    std::vector<double> v;
+    for (unsigned r = 0; r <= p.reps; ++r) {
+      memset(p.counters.contents, 0, 16);
+      const double t = p.once(encode, mode == 1);
+      if (r) v.push_back(t * 1e3);
     }
-    return {t * 1e3, count, 1.0 - double(used) / padded};
+    return {statOf(v), count, 1.0 - double(used) / row};
   }
 
   void grids() {
-    printf("Expert work: %u experts of %u x %u half weights (2 MB each), top-%u routing; a job is a tile of rows x 64 columns over\n", E, K, N, TOPK);
-    printf("all of K. ms for the whole layer, and us a job, by how the jobs are dispatched:\n");
+    printf("Expert work: %u experts of %u x %u half weights (2 MB each), top-%u routing. A job is a tile of rows x 64 columns over\n", E, K, N, TOPK);
+    printf("all of K: activations read, products, outputs written. ms for the whole layer and us a job, by how the jobs are\n");
+    printf("dispatched; each cell is the mean of two routings drawn with different seeds (the first one's jobs and padding).\n");
     printf("%-28s %5s %6s %8s %8s %12s %12s %12s %12s\n", "routing", "rows", "jobs", "padding", "experts", "serial", "concurrent", "one grid", "persistent");
     struct R { const char *name; unsigned tokens; double zipf; };
     for (auto r : {R{"512 tokens, uniform", 512, 0}, R{"512 tokens, Zipf 1.2", 512, 1.2}, R{"64 tokens, uniform", 64, 0}, R{"8 tokens, uniform", 8, 0},
                    R{"8 tokens, Zipf 1.2", 8, 1.2}, R{"1 token", 1, 0}}) {
-      const std::vector<unsigned> rows = route(r.tokens, r.zipf);
-      const unsigned hit = unsigned(std::count_if(rows.begin(), rows.end(), [](unsigned n) { return n > 0; }));
+      // Two routings drawn with different seeds; a cell is the mean of their medians.
+      std::vector<unsigned> routings[2];
+      for (unsigned seed = 0; seed < 2; ++seed) { p.random.seed(1000 + seed); routings[seed] = route(r.tokens, r.zipf); }
+      const unsigned hit = unsigned(std::count_if(routings[0].begin(), routings[0].end(), [](unsigned n) { return n > 0; }));
       for (unsigned tileRows : {32u, 8u}) {
-        Result res[4];
-        for (int mode = 0; mode < 4; ++mode) res[mode] = run(rows, tileRows, mode);
-        printf("%-28s %5u %6u %7.0f%% %8u", r.name, tileRows, res[0].jobs, 100 * res[0].padding, hit);
+        double ms[4] = {}, perJob[4] = {}, padding = 0;
+        unsigned jobs = 0;
+        bool loose[4] = {};
+        for (unsigned seed = 0; seed < 2; ++seed)
+          for (int mode = 0; mode < 4; ++mode) {
+            const Result res = run(routings[seed], tileRows, mode);
+            ms[mode] += res.ms.med / 2, perJob[mode] += res.ms.med * 1e3 / res.jobs / 2, loose[mode] |= res.ms.loose();
+            if (seed == 0) jobs = res.jobs, padding = res.padding;
+            const char *names[] = {"serial", "concurrent", "one grid", "persistent"};
+            p.record("experts", std::string(r.name) + ", seed " + std::to_string(seed) + ", tiles of " + std::to_string(tileRows) + ", " + names[mode], res.ms, "ms");
+          }
+        printf("%-28s %5u %6u %7.0f%% %8u", r.name, tileRows, jobs, 100 * padding, hit);
         for (int mode = 0; mode < 4; ++mode) {
           char cell[48];
-          snprintf(cell, sizeof cell, "%.2f%s/%.1f", res[mode].ms.med, res[mode].ms.loose() ? "~" : "", res[mode].ms.med * 1e3 / res[mode].jobs);
+          snprintf(cell, sizeof cell, "%.2f%s/%.1f", ms[mode], loose[mode] ? "~" : "", perJob[mode]);
           printf(" %12s", cell);
-          const char *names[] = {"serial", "concurrent", "one grid", "persistent"};
-          p.record("experts", std::string(r.name) + ", tiles of " + std::to_string(tileRows) + ", " + names[mode], res[mode].ms, "ms");
         }
         printf("\n");
       }

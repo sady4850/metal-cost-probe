@@ -145,22 +145,32 @@ struct Probe {
   FILE *csv = nullptr;
   std::mt19937 random{12345};
 
+  // Kernels read their inputs at an index below 4096 of their own type, up to 16 bytes (half4, float4, ulong2): each
+  // input buffer holds 64 KB of finite values of its type.
   Probe() {
-    const size_t n = 4096;
-    inF = [device newBufferWithLength:n * 4 options:MTLResourceStorageModeShared];
-    inH = [device newBufferWithLength:n * 2 options:MTLResourceStorageModeShared];
-    inU = [device newBufferWithLength:n * 4 options:MTLResourceStorageModeShared];
-    inL = [device newBufferWithLength:n * 8 options:MTLResourceStorageModeShared];
-    sink = [device newBufferWithLength:size_t(4) << 22 options:MTLResourceStorageModeShared];
+    const size_t bytes = 65536;
+    inF = [device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
+    inH = [device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
+    inU = [device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
+    inL = [device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
+    sink = [device newBufferWithLength:size_t(kSinkRegions) * kSinkRegion options:MTLResourceStorageModeShared];
     counters = [device newBufferWithLength:4096 options:MTLResourceStorageModeShared];
     std::uniform_real_distribution<float> f(0.5f, 1.0f);
     std::uniform_int_distribution<uint32_t> u;
-    for (size_t i = 0; i < n; ++i) {
-      ((float *)inF.contents)[i] = f(random);
-      ((__fp16 *)inH.contents)[i] = __fp16(f(random));
-      ((uint32_t *)inU.contents)[i] = u(random) | 1;  // odd, so that products of them never reach zero
-      ((uint64_t *)inL.contents)[i] = (uint64_t(u(random)) << 32 | u(random)) | 1;
-    }
+    for (size_t i = 0; i < bytes / 4; ++i) ((float *)inF.contents)[i] = f(random);
+    for (size_t i = 0; i < bytes / 2; ++i) ((__fp16 *)inH.contents)[i] = __fp16(f(random));
+    for (size_t i = 0; i < bytes / 4; ++i) ((uint32_t *)inU.contents)[i] = u(random) | 1;  // odd, so that products never reach zero
+    for (size_t i = 0; i < bytes / 8; ++i) ((uint64_t *)inL.contents)[i] = (uint64_t(u(random)) << 32 | u(random)) | 1;
+  }
+  // The sink: each dispatch that may run beside another writes its own region (SINK masks to one region).
+  static constexpr unsigned kSinkRegions = 64, kSinkRegion = 65536 * 4;
+  void bindSink(id<MTLComputeCommandEncoder> e, unsigned region = 0, unsigned index = 1) {
+    [e setBuffer:sink offset:size_t(region % kSinkRegions) * kSinkRegion atIndex:index];
+  }
+  // Fills a buffer with finite halfs in [0.5, 1), for kernels that read it as half.
+  void fillHalf(id<MTLBuffer> b) {
+    __fp16 *h = (__fp16 *)b.contents;
+    for (size_t i = 0; i < b.length / 2; ++i) h[i] = __fp16(0.5f + float(i * 2654435761u % 1000) * 0.0005f);
   }
 
   static unsigned gpuCores() {
@@ -208,20 +218,36 @@ struct Probe {
     if (c.error) throw std::runtime_error(c.error.localizedDescription.UTF8String);
     return c.GPUEndTime - c.GPUStartTime;
   }
-  // The median of `reps` runs after one that is not counted.
+  // The median of `reps` runs after one that is not counted; each run's clock is read too (see perUnit).
   Stat timed(const Encode &encode, bool concurrent = false) {
     once(encode, concurrent);
-    std::vector<double> t;
-    for (unsigned i = 0; i < reps; ++i) t.push_back(once(encode, concurrent));
-    return statOf(t);
+    std::vector<double> t, c;
+    double low = 0;
+    for (unsigned i = 0; i < reps; ++i) {
+      clock.start();
+      const double s = once(encode, concurrent);
+      double below = 0;
+      const double g = clock.since(&below);
+      low += below;
+      t.push_back(s), c.push_back(s * (g > 0 ? g : nominalGhz) * 1e9);
+    }
+    return settle(statOf(t), statOf(c), low / reps);
+  }
+  // After a measurement: its seconds and cycles, and the clock between them, become those that cycles() uses.
+  Stat lastSeconds, lastCycles;
+  Stat settle(Stat seconds, Stat cyc, double low) {
+    lastSeconds = seconds, lastCycles = cyc, lowShare = low;
+    ghz = seconds.med > 0 && cyc.med > 0 ? cyc.med / seconds.med / 1e9 : nominalGhz;
+    if (clock.works()) minGhz = std::min(minGhz, ghz), maxGhz = std::max(maxGhz, ghz);
+    return seconds;
   }
   static void go(id<MTLComputeCommandEncoder> e, unsigned groups, unsigned threads) {
     [e dispatchThreadgroups:MTLSizeMake(groups, 1, 1) threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
   }
   // Binds the inputs of type `t` at 0 and the sink at 1.
-  void bindIn(id<MTLComputeCommandEncoder> e, char t) {
+  void bindIn(id<MTLComputeCommandEncoder> e, char t, unsigned region = 0) {
     [e setBuffer:(t == 'f' ? inF : t == 'h' ? inH : t == 'l' ? inL : inU) offset:0 atIndex:0];
-    [e setBuffer:sink offset:0 atIndex:1];
+    bindSink(e, region);
   }
 
   // Steps that make a run about `seconds` long, found by growing from a short one.
@@ -257,26 +283,10 @@ struct Probe {
       }
       slopes.push_back(slopeOf(x, y)), cycleSlopes.push_back(slopeOf(x, c));
     }
-    const Stat s = statOf(slopes), cs = statOf(cycleSlopes);
-    lowShare = low / (reps * lengths.size());
-    ghz = s.med > 0 && cs.med > 0 ? cs.med / s.med / 1e9 : nominalGhz;
-    if (clock.works()) minGhz = std::min(minGhz, ghz), maxGhz = std::max(maxGhz, ghz);
-    return s;
+    return settle(statOf(slopes), statOf(cycleSlopes), low / (reps * lengths.size()));
   }
   Stat perUnit(const std::function<Encode(uint32_t)> &of) { return perUnit(of, steps(of)); }
-  // After a measurement: the clock it ran at becomes the one that turns its seconds into cycles.
-  void measured() {
-    const double g = clock.since(&lowShare);
-    ghz = g > 0 ? g : nominalGhz;
-    if (g > 0) minGhz = std::min(minGhz, g), maxGhz = std::max(maxGhz, g);
-  }
-  // The `timed` form of the same.
-  Stat timedClocked(const Encode &encode, bool concurrent = false) {
-    clock.start();
-    const Stat s = timed(encode, concurrent);
-    measured();
-    return s;
-  }
+  Stat timedClocked(const Encode &encode, bool concurrent = false) { return timed(encode, concurrent); }
   // A line under a table: the clocks its figures were measured at.
   void clockNote() {
     if (maxGhz > 0) printf("(clock during these measurements: %.3f-%.3f GHz; cycles are at the measured clock)\n", minGhz, maxGhz);
@@ -284,7 +294,11 @@ struct Probe {
   }
 
   double cycles(double seconds) const { return seconds * ghz * 1e9; }
-  Stat cycles(Stat s) const { return s * (ghz * 1e9); }
+  // Cycles of the last measurement's result: its own cycle figures (quartiles included), else seconds at its clock.
+  Stat cycles(Stat s) const {
+    if (s.med == lastSeconds.med && s.lo == lastSeconds.lo && s.hi == lastSeconds.hi) return lastCycles;
+    return s * (ghz * 1e9);
+  }
 
   void record(const std::string &test, const std::string &what, Stat v, const char *unit) {
     if (csv) fprintf(csv, "%s,\"%s\",%.5g,%s,%.5g,%.5g,%.4g\n", test.c_str(), what.c_str(), v.med, unit, v.lo, v.hi, ghz);

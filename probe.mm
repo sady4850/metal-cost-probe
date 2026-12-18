@@ -28,7 +28,7 @@ int main(int argc, char **argv) {
         else if (a == "--csv") {
           probe.csv = fopen(argv[i], "a");
           if (!probe.csv) throw std::runtime_error(std::string("cannot open ") + argv[i]);
-          if (ftell(probe.csv) == 0) fprintf(probe.csv, "test,case,value,unit,p25,p75\n");
+          if (ftell(probe.csv) == 0) fprintf(probe.csv, "test,case,value,unit,p25,p75,ghz\n");
         } else return usage();
       }
       if (!probe.reps) return usage();
@@ -50,6 +50,7 @@ int main(int argc, char **argv) {
         else if (only == "scalars") ins.scalars();
         else if (only == "decoders") ins.decoders();
         else if (only == "local") ins.localMemory();
+        else if (only == "phase") ins.localPhase();
         else if (only == "barriers") ins.barriers();
         else if (only == "reductions") ins.reductions();
         else return usage();

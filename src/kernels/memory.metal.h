@@ -73,6 +73,8 @@ kernel void chase(device const uint *next [[buffer(0)]], device uint *sink [[buf
 // A matrix-vector product as decoding does it: ROWS activation rows (half, K = 4096) times weights of 4-bit (8 a
 // word) or 8-bit (4 a word), with a half scale a block of 32. A SIMD group makes one output column at a time: its
 // lanes split K, a block a lane; each word is decoded once into halfs and used for every row, in half dot products.
+// The magic-half decoder yields a word's nibbles in the order 0, 4, 1, 5, 2, 6, 3, 7 (weights packed to suit it).
+// SHARED_ACTS: every row reads the first row's activations, so that more rows add arithmetic but no activation bytes.
 kernel void gemv(device const uint4 *weights [[buffer(0)]], device uint *sink [[buffer(1)]], constant uint &columns [[buffer(2)]],
                  device const half *scales [[buffer(3)]], device const half4 *x [[buffer(4)]], device float *out [[buffer(5)]],
                  uint g [[thread_position_in_grid]], uint lane [[thread_index_in_simdgroup]], uint threads [[threads_per_grid]]) {
@@ -101,7 +103,7 @@ kernel void gemv(device const uint4 *weights [[buffer(0)]], device uint *sink [[
           }
           const uint k = b * 32 + (p * 4 + i) * WPW;  // the first weight's place in K
           FULL for (uint r = 0; r < ROWS; ++r) {
-            FULL for (uint j = 0; j < WPW; j += 4) d[r] += float(dot(half4(q[j], q[j + 1], q[j + 2], q[j + 3]), x[(r * K + k + j) / 4]));
+            FULL for (uint j = 0; j < WPW; j += 4) d[r] += float(dot(half4(q[j], q[j + 1], q[j + 2], q[j + 3]), x[((SHARED_ACTS ? 0 : r) * K + k + j) / 4]));
           }
         }
       }

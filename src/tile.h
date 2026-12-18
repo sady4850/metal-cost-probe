@@ -19,6 +19,7 @@ struct Tile {
     if (!acts) {
       acts = p.buffer(acts, size_t(1) << 20);
       weights = p.buffer(weights, size_t(8) << 20);
+      p.fillHalf(acts), p.fillHalf(weights);  // finite halfs, also where weights' bytes are spread into halfs undecoded
     }
     id<MTLComputePipelineState> q = pipe(v);
     const unsigned limit = unsigned(q.maxTotalThreadsPerThreadgroup);
@@ -29,7 +30,7 @@ struct Tile {
       return [=, this](id<MTLComputeCommandEncoder> e) {
         [e setComputePipelineState:q];
         [e setBuffer:acts offset:0 atIndex:0];
-        [e setBuffer:p.sink offset:0 atIndex:1];
+        p.bindSink(e);
         [e setBytes:&n length:4 atIndex:2];
         [e setBuffer:weights offset:0 atIndex:3];
         [e setThreadgroupMemoryLength:std::max(reserve, 16u) atIndex:0];
@@ -53,6 +54,7 @@ struct Tile {
         {"+ 4-bit decoding, shift, mask, convert", {1, 1, 1, 2, 0, 0}},
         {"magic half, double stage, 1 barrier", {1, 1, 1, 1, 1, 0}},
         {"shift-convert, double stage, 1 barrier", {1, 1, 1, 2, 1, 0}},
+        {"magic half, single stage, rows padded by 8 halfs", {1, 1, 1, 1, 0, 8}},
         {"magic half, double stage, rows padded by 8 halfs", {1, 1, 1, 1, 1, 8}},
         {"stage from registers, 2 barriers, rows padded by 8", {1, 1, 0, 0, 0, 8}},
     };
@@ -83,40 +85,48 @@ struct Tile {
     return (total - stat) / 16 * 16;
   }
 
-  // Core cycles a step of the mixed kernel, `simds` SIMD groups a core.
-  Stat mixed(unsigned products, unsigned words, unsigned ahead, unsigned simds) {
-    auto q = p.pipeline(@"mixed", @{@"MIXED" : @"1", @"PRODUCTS" : @(products).stringValue, @"WORDS" : @(words).stringValue, @"AHEAD" : @(ahead).stringValue});
-    const unsigned groups = p.cores * simds / 4;
+  // Core cycles a SIMD group step of the mixed kernel, `simds` SIMD groups held resident a core (threadgroups of 128,
+  // as many a core as the threadgroup memory each reserves allows; 8 rounds of the grid).
+  Stat mixed(unsigned mode, unsigned words, unsigned simds) {
+    auto q = p.pipeline(@"mixed", @{@"MIXED" : @"1", @"MODE" : @(mode).stringValue, @"WORDS" : @(words).stringValue});
+    lastLimit = unsigned(q.maxTotalThreadsPerThreadgroup);
+    const unsigned perCore = simds / 4, memory = 65536 / perCore / 2048 * 2048;
+    const unsigned groups = p.cores * perCore * 8;
     const Stat step = p.perUnit([&](uint32_t n) -> Encode {
       return [=, this](id<MTLComputeCommandEncoder> e) {
         [e setComputePipelineState:q];
         p.bindIn(e, 'u');
         [e setBytes:&n length:4 atIndex:2];
+        [e setThreadgroupMemoryLength:memory atIndex:0];
         Probe::go(e, groups, 128);
       };
-    });
-    lastLimit = unsigned(q.maxTotalThreadsPerThreadgroup);
-    return p.cycles(step) / simds;
+    }, 4096);
+    return p.cycles(step) / (simds * 8);
   }
   unsigned lastLimit = 0;
   void mixedRun() {
-    printf("Matrix products beside decoding: core cycles a SIMD group step; 16 products a step, and 4-bit words decoded into\n");
-    printf("B fragments (magic half; a word fills 4 fragments). 'sum' is products alone plus decoding alone; 'hidden' is the\n");
-    printf("share of the shorter of the two that running them together hid.\n");
-    printf("%6s %6s %10s %10s %10s %10s %10s %10s %10s\n", "SIMDs", "words", "products", "decoding", "sum", "same step", "hidden", "step ahead", "hidden");
+    printf("Matrix products beside decoding: core cycles a SIMD group step, with SIMD groups held resident a core. A step is\n");
+    printf("16 products and 1-4 4-bit words decoded (magic half) into 4 B fragments each. 'beside': both, the products\n");
+    printf("independent of the decoding; 'same step' / 'step ahead': the products use the decoded fragments.\n");
+    printf("%6s %6s %10s %10s %10s %10s %10s %10s %14s %14s\n", "SIMDs", "words", "products", "decoding", "sum", "beside", "same step", "step ahead",
+           "beside-prod.", "same-beside");
     for (unsigned simds : {8, 16, 24}) {
-      const Stat prod = mixed(16, 0, 0, simds);
-      for (unsigned words : {1, 2, 4, 8}) {
-        const Stat dec = mixed(0, words, 0, simds), same = mixed(16, words, 0, simds);
-        const unsigned limitSame = lastLimit;
-        const Stat ahead = mixed(16, words, 1, simds);
-        if (std::min(limitSame, lastLimit) / 32 < simds) printf("       (thread limit %u / %u: fewer than %u SIMD groups fit a core)\n", limitSame, lastLimit, simds);
-        const double sum = prod.med + dec.med, shorter = std::min(prod.med, dec.med);
-        printf("%6u %6u %s %s %10.1f %s %9.0f%% %s %9.0f%%\n", simds, words, Probe::fmt(prod, 1, 10).c_str(), Probe::fmt(dec, 1, 10).c_str(), sum,
-               Probe::fmt(same, 1, 10).c_str(), 100 * (sum - same.med) / shorter, Probe::fmt(ahead, 1, 10).c_str(), 100 * (sum - ahead.med) / shorter);
-        const std::string name = std::to_string(simds) + " SIMD groups, " + std::to_string(words) + " words";
-        p.record("mixed", name + ", products alone", prod, "core cycles a SIMD group step"), p.record("mixed", name + ", decoding alone", dec, "core cycles a SIMD group step");
-        p.record("mixed", name + ", same step", same, "core cycles a SIMD group step"), p.record("mixed", name + ", a step ahead", ahead, "core cycles a SIMD group step");
+      const Stat prod = mixed(0, 1, simds);
+      const unsigned limitProducts = lastLimit;
+      for (unsigned words : {1, 2, 4}) {
+        Stat r[5];
+        unsigned limits[5] = {limitProducts};
+        r[0] = prod;
+        for (unsigned mode = 1; mode < 5; ++mode) r[mode] = mixed(mode, words, simds), limits[mode] = lastLimit;
+        printf("%6u %6u %s %s %10.1f %s %s %s %14.1f %14.1f\n", simds, words, Probe::fmt(r[0], 1, 10).c_str(), Probe::fmt(r[1], 1, 10).c_str(),
+               r[0].med + r[1].med, Probe::fmt(r[2], 1, 10).c_str(), Probe::fmt(r[3], 1, 10).c_str(), Probe::fmt(r[4], 1, 10).c_str(),
+               r[2].med - r[0].med, r[3].med - r[2].med);
+        unsigned least = 1024;
+        for (unsigned m = 0; m < 5; ++m) least = std::min(least, limits[m]);
+        if (least / 32 < simds) printf("       (a pipeline's thread limit is %u: fewer than %u SIMD groups fit a core)\n", least, simds);
+        const char *names[] = {"products alone", "decoding alone", "beside", "same step", "a step ahead"};
+        for (unsigned m = 0; m < 5; ++m)
+          p.record("mixed", std::to_string(simds) + " SIMD groups, " + std::to_string(words) + " words, " + names[m], r[m], "core cycles a SIMD group step");
       }
     }
   }
@@ -126,6 +136,7 @@ struct Tile {
     printf("(16 SIMD groups a core); 'load' subtracts the product alone, with its fragment in registers\n");
     printf("%-44s %10s %10s\n", "from", "with product", "load");
     id<MTLBuffer> dev = p.buffer(acts, size_t(1) << 20);
+    p.fillHalf(dev);
     auto measure = [&](unsigned loads, unsigned stride, unsigned transpose, unsigned device) {
       auto q = p.pipeline(@"fragments", @{@"FRAGMENTS" : @"1", @"LOADS" : @(loads).stringValue, @"STRIDE" : @(stride).stringValue,
         @"TRANSPOSE" : transpose ? @"true" : @"false", @"FROM_DEVICE" : @(device).stringValue});
@@ -134,7 +145,7 @@ struct Tile {
         return [=, this](id<MTLComputeCommandEncoder> e) {
           [e setComputePipelineState:q];
           [e setBuffer:dev offset:0 atIndex:0];
-          [e setBuffer:p.sink offset:0 atIndex:1];
+          p.bindSink(e);
           [e setBytes:&n length:4 atIndex:2];
           Probe::go(e, groups, 128);
         };

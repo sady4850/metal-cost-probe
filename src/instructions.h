@@ -225,13 +225,38 @@ struct Instructions {
       printf("%-30s", a.name);
       const unsigned size = std::string(a.v) == "uint4" ? 16 : std::string(a.v) == "uint2" ? 8 : 4;
       for (unsigned groups : {1, 2, 4}) {
-        auto pipe = p.pipeline(@"local_memory", @{@"LOCAL" : @"1", @"V" : @(a.v), @"STRIDE" : @(a.stride).stringValue, @"WRITE" : @(a.write).stringValue});
+        auto pipe = p.pipeline(@"local_memory", @{@"LOCAL" : @"1", @"V" : @(a.v), @"STRIDE" : @(a.stride).stringValue, @"WRITE" : @(a.write).stringValue,
+                                                  @"SLICE" : @"4096", @"STAGGER" : @"0", @"STEP" : @"1"});
         const Stat b = inverse(8.0 * 32 * size * 4 * groups, p.cycles(stepTime(pipe, 'u', 4 * groups, 128, 1, 16384)));
         printf(" %s", Probe::fmt(b, 1, 12).c_str());
         p.record("threadgroup memory", std::string(a.name) + ", threadgroups " + std::to_string(groups), b, "bytes a core cycle");
       }
       printf("\n");
     }
+  }
+
+  // uint4 reads at 2, 3 and 4 threadgroups a core (held by the threadgroup memory each takes, over 8 rounds of the
+  // grid), by whether SIMD groups walk in step, the step between accesses, and the slice each owns.
+  void localPhase() {
+    printf("Threadgroup memory, uint4 reads, bytes a core and cycle, by threadgroups resident a core (threadgroups of 128):\n");
+    printf("(each access moves 33 vectors on, so that no load repeats within a step)\n");
+    printf("%-52s %8s %8s %8s\n", "SIMD groups' phase, slice a SIMD group", "2", "3", "4");
+    for (unsigned stagger : {0, 1})
+      for (unsigned step : {1})
+        for (unsigned slice : {4096, 2048}) {
+          char name[96];
+          snprintf(name, sizeof name, "%s, %u KB", stagger ? "staggered" : "in step", slice / 1024);
+          printf("%-52s", name);
+          for (unsigned resident : {2, 3, 4}) {
+            const unsigned memory = resident == 2 ? 32768 : resident == 3 ? 20480 : 16384;
+            auto pipe = p.pipeline(@"local_memory", @{@"LOCAL" : @"1", @"V" : @"uint4", @"STRIDE" : @"1", @"WRITE" : @"0",
+                                                      @"SLICE" : @(slice).stringValue, @"STAGGER" : @(stagger).stringValue, @"STEP" : @(step).stringValue});
+            const Stat b = inverse(8.0 * 32 * 16 * 4 * 8, p.cycles(stepTime(pipe, 'u', 4 * resident, 128, 8, memory)) / resident);
+            printf(" %s", Probe::fmt(b, 1, 8).c_str());
+            p.record("threadgroup memory phase", std::string(name) + ", threadgroups " + std::to_string(resident), b, "bytes a core cycle");
+          }
+          printf("\n");
+        }
   }
 
   void barriers() {
@@ -273,7 +298,9 @@ struct Instructions {
     for (unsigned r = 0; r < 4; ++r) {
       printf("%-44s", names[r]);
       for (unsigned groups : {1, 4}) {
-        auto pipe = p.pipeline(@"reduce", @{@"REDUCE" : @(r).stringValue});
+        const char *scale = r == 2 ? "(1.0f / 256)" : r == 3 ? "1e-9f" : "(1.0f / 64)";
+        auto pipe = p.pipeline(@"reduce", @{@"REDUCE" : @(r).stringValue, @"SCALE" : @(scale)});
+        memset(acc.contents, 0, acc.length);
         const unsigned g = p.cores * groups;
         const Stat c = p.cycles(p.perUnit([&](uint32_t n) -> Encode {
           return [=, this](id<MTLComputeCommandEncoder> e) {
@@ -293,7 +320,8 @@ struct Instructions {
   }
 
   void run() {
-    for (auto f : {&Instructions::matrices, &Instructions::scalars, &Instructions::decoders, &Instructions::localMemory, &Instructions::barriers, &Instructions::reductions}) {
+    for (auto f : {&Instructions::matrices, &Instructions::scalars, &Instructions::decoders, &Instructions::localMemory, &Instructions::localPhase,
+                   &Instructions::barriers, &Instructions::reductions}) {
       (this->*f)();
       p.clockNote();
       printf("\n");

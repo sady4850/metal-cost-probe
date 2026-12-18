@@ -82,9 +82,10 @@ struct Passes {
   id<MTLComputePipelineState> pass(unsigned live, unsigned which, bool count) {
     return p.pipeline(@"pass", @{@"PASS" : @(which).stringValue, @"LIVE" : @(live).stringValue, @"COUNT" : count ? @"1" : @"0"});
   }
-  void encodePass(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineState> q, unsigned groups, uint32_t n) {
+  // `region`: the sink region this dispatch writes, distinct for dispatches that may run at once.
+  void encodePass(id<MTLComputeCommandEncoder> e, id<MTLComputePipelineState> q, unsigned groups, uint32_t n, unsigned region = 0) {
     [e setComputePipelineState:q];
-    p.bindIn(e, 'f');
+    p.bindIn(e, 'f', region);
     [e setBytes:&n length:4 atIndex:2];
     [e setBuffer:p.counters offset:0 atIndex:3];
     Probe::go(e, groups, 128);
@@ -105,7 +106,7 @@ struct Passes {
       const unsigned groups = unsigned(rounds * fit * p.cores + 0.5);
       Stat r[2];
       for (unsigned c : {0, 1})
-        r[c] = inverse(groups * 24.0, p.timedClocked([&](id<MTLComputeCommandEncoder> e) { for (unsigned i = 0; i < 24; ++i) encodePass(e, q, groups, n); }, c)) / full.med;
+        r[c] = inverse(groups * 24.0, p.timedClocked([&](id<MTLComputeCommandEncoder> e) { for (unsigned i = 0; i < 24; ++i) encodePass(e, q, groups, n, i); }, c)) / full.med;
       printf("%16.2f %12u %s %s\n", rounds, groups, Probe::fmt(r[0], 2, 12).c_str(), Probe::fmt(r[1], 2, 12).c_str());
       p.record("tail", std::to_string(groups) + " threadgroups, serial", r[0], "of the full rate");
       p.record("tail", std::to_string(groups) + " threadgroups, concurrent", r[1], "of the full rate");
@@ -116,6 +117,8 @@ struct Passes {
     printf("A chain of 64 dependent passes (each thread reads what it wrote in the last): GPU us a pass\n");
     auto link = p.pipeline(@"link", @{@"PASSES" : @"1"}), links = p.pipeline(@"links", @{@"PASSES" : @"1"});
     ping = p.buffer(ping, 1 << 20), pong = p.buffer(pong, 1 << 20), ping2 = p.buffer(ping2, 1 << 20), pong2 = p.buffer(pong2, 1 << 20);
+    for (id<MTLBuffer> x : @[ ping, pong, ping2, pong2 ]) for (size_t i = 0; i < x.length / 4; ++i) ((float *)x.contents)[i] = 0.5f;
+    id<MTLBuffer> spread = [p.device newBufferWithLength:size_t(64) * 131072 options:MTLResourceStorageModePrivate];  // 64 x 128 KB
     const unsigned K = 64;
     printf("%-10s %6s %9s %11s %11s %11s %11s %9s\n", "grid", "work", "serial", "conc.+scope", "conc.+list", "2 chains", "no barrier", "fused");
     for (unsigned perCore : {1, 4, 16})
@@ -132,7 +135,13 @@ struct Passes {
             [e setComputePipelineState:link];
             for (unsigned i = 0; i < K; ++i) {
               id<MTLBuffer> a = i % 2 ? pong : ping, b = i % 2 ? ping : pong;
-              if (barrier == 3) { a = ping; b = (i % 2) ? pong : pong2; }  // independent passes, no real chain
+              if (barrier == 3) {  // independent passes, no real chain: each reads ping and writes its own part of spread
+                [e setBuffer:ping offset:0 atIndex:0];
+                [e setBuffer:spread offset:size_t(i) * 131072 atIndex:1];
+                [e setBytes:&work length:4 atIndex:2];
+                Probe::go(e, groups, 128);
+                continue;
+              }
               bind(e, a, b);
               if (barrier == 1) [e memoryBarrierWithScope:MTLBarrierScopeBuffers];
               if (barrier == 2) {
@@ -188,7 +197,7 @@ struct Passes {
             p.once([&](id<MTLComputeCommandEncoder> e) {
               const unsigned order[2] = {reversed ? 1u : 0u, reversed ? 0u : 1u};
               for (unsigned o : order)
-                if (o == 0 ? first : second) encodePass(e, q[o], groups, 60000 / (o == 0 ? a : b));
+                if (o == 0 ? first : second) encodePass(e, q[o], groups, 60000 / (o == 0 ? a : b), o);
             }, true);
             for (unsigned i = 0; i < 5; ++i) m[i].push_back(double(((uint32_t *)p.counters.contents)[(unsigned[]){4, 5, 8, 9, 10}[i]]) / p.cores);
           }
@@ -214,7 +223,7 @@ struct Passes {
     auto memory = [&](id<MTLComputeCommandEncoder> e) {
       [e setComputePipelineState:stream];
       [e setBuffer:b offset:0 atIndex:0];
-      [e setBuffer:p.sink offset:0 atIndex:1];
+      p.bindSink(e, 1);
       [e setBytes:&w length:sizeof w atIndex:2];
       Probe::go(e, simds, 32);
     };
@@ -222,21 +231,29 @@ struct Passes {
     const uint32_t n = 1200;
     auto arithmetic = [&](id<MTLComputeCommandEncoder> e) {
       [e setComputePipelineState:product];
-      p.bindIn(e, 'f');
+      p.bindIn(e, 'f', 2);
       [e setBytes:&n length:4 atIndex:2];
       Probe::go(e, p.cores * 16, 32);
     };
-    std::vector<double> v[4];
+    // Five cases take turns, so that a change of the GPU's state meets them all; the median of the rounds.
+    std::vector<double> v[5];
+    p.clock.start();
     for (unsigned k = 0; k < 4 * p.reps + 1; ++k) {
-      const double t[4] = {p.once(memory), p.once(arithmetic), p.once([&](id<MTLComputeCommandEncoder> e) { memory(e); arithmetic(e); }),
-                           p.once([&](id<MTLComputeCommandEncoder> e) { memory(e); arithmetic(e); }, true)};
-      for (unsigned i = 0; k && i < 4; ++i) v[i].push_back(t[i] * 1e3);
+      const double t[5] = {p.once(memory), p.once(arithmetic), p.once([&](id<MTLComputeCommandEncoder> e) { memory(e); arithmetic(e); }),
+                           p.once([&](id<MTLComputeCommandEncoder> e) { memory(e); arithmetic(e); }, true),
+                           p.once([&](id<MTLComputeCommandEncoder> e) { arithmetic(e); memory(e); }, true)};
+      for (unsigned i = 0; k && i < 5; ++i) v[i].push_back(t[i] * 1e3);
     }
-    const Stat m = statOf(v[0]), a = statOf(v[1]), serial = statOf(v[2]), together = statOf(v[3]);
-    printf("  memory alone %.2f, products alone %.2f, one after the other %.2f, at once %.2f: %.2f of the sum (the longer alone: %.2f)\n",
-           m.med, a.med, serial.med, together.med, together.med / (m.med + a.med), std::max(m.med, a.med) / (m.med + a.med));
+    double low = 0;
+    const double g = p.clock.since(&low);
+    const Stat m = statOf(v[0]), a = statOf(v[1]), serial = statOf(v[2]), together = statOf(v[3]), reversed = statOf(v[4]);
+    printf("  memory alone %.2f, products alone %.2f, one after the other %.2f; at once, memory first %.2f (%.2f of the sum),\n",
+           m.med, a.med, serial.med, together.med, together.med / (m.med + a.med));
+    printf("  products first %.2f (%.2f of the sum); the longer alone is %.2f of the sum. Clock %.3f GHz on average.\n",
+           reversed.med, reversed.med / (m.med + a.med), std::max(m.med, a.med) / (m.med + a.med), g);
     p.record("overlap", "memory alone", m, "ms"), p.record("overlap", "products alone", a, "ms");
-    p.record("overlap", "one after the other", serial, "ms"), p.record("overlap", "at once", together, "ms");
+    p.record("overlap", "one after the other", serial, "ms"), p.record("overlap", "at once, memory first", together, "ms");
+    p.record("overlap", "at once, products first", reversed, "ms");
   }
 
   void run() {

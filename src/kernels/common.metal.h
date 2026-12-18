@@ -4,8 +4,9 @@ R"METAL(
 using namespace metal;
 #define FULL _Pragma("clang loop unroll(full)")
 #define ONCE _Pragma("clang loop unroll(disable)")
-// Each thread leaves a checksum of its results here, unconditionally, so that the compiler keeps the work.
-#define SINK(t, v) sink[(t) & 4194303u] = (v)
+// Each thread leaves a checksum of its results here, unconditionally, so that the compiler keeps the work. The host
+// binds each dispatch that may run beside another to its own region of 65536 words.
+#define SINK(t, v) sink[(t) & 65535u] = (v)
 inline uint bits(float x) { return as_type<uint>(x); }
 inline uint bits(half x) { return as_type<ushort>(x); }
 inline uint bits(half2 x) { return as_type<uint>(x); }

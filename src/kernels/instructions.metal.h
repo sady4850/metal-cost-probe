@@ -88,18 +88,19 @@ kernel void decode(device const uint *in [[buffer(0)]], device uint *sink [[buff
 kernel void local_memory(device const uint *in [[buffer(0)]], device uint *sink [[buffer(1)]], constant uint &steps [[buffer(2)]],
                          threadgroup uint *m [[threadgroup(0)]], uint t [[thread_position_in_threadgroup]],
                          uint lane [[thread_index_in_simdgroup]], uint g [[thread_position_in_grid]]) {
-  constexpr uint N = 4096 / sizeof(V);  // Vs a SIMD group owns
-  threadgroup V *own = (threadgroup V *)(m + t / 32 * 1024);
-  threadgroup uint *words = m + t / 32 * 1024;
-  for (uint i = lane; i < 1024; i += 32) words[i] = in[(g + i) & 4095];
+  constexpr uint N = SLICE / sizeof(V);  // Vs a SIMD group owns (SLICE bytes)
+  threadgroup V *own = (threadgroup V *)(m + t / 32 * (SLICE / 4));
+  threadgroup uint *words = m + t / 32 * (SLICE / 4);
+  for (uint i = lane; i < SLICE / 4; i += 32) words[i] = in[(g + i) & 4095];
   simdgroup_barrier(mem_flags::mem_threadgroup);
   V sum = V(0);
-  uint at = 0;
+  // STAGGER: each SIMD group (and threadgroup) starts at its own phase, so that they do not walk in step.
+  uint at = STAGGER ? (t / 32 * 37 + (g / 128) * 11) * STRIDE : 0;
   for (uint s = 0; s < steps; ++s) {
     FULL for (uint k = 0; k < 8; ++k) {
       const uint i = (at + lane * STRIDE) & (N - 1);
       if (WRITE) own[i] = V(s + k + lane); else sum ^= own[i];
-      at += 32 * STRIDE + 1;
+      at += 32 * STRIDE + STEP;
     }
   }
   simdgroup_barrier(mem_flags::mem_threadgroup);
@@ -128,7 +129,7 @@ kernel void exchange(device const float *in [[buffer(0)]], device uint *sink [[b
   for (uint s = 0; s < steps; ++s) {
     m[t] = v;
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    v = fma(m[(t + 32) % n], 0.999f, v);
+    v = fma(m[(t + 32) % n], 0.5f, v * 0.5f);  // an average: stays bounded
     threadgroup_barrier(mem_flags::mem_threadgroup);
   }
   SINK(g, bits(v));
@@ -159,7 +160,7 @@ kernel void reduce(device const float *in [[buffer(0)]], device uint *sink [[buf
       if (lane == 0) r = atomic_fetch_add_explicit(acc + (g / 32 & 1023), r, memory_order_relaxed);
       r = simd_broadcast(r, 0);
     }
-    v = fma(r, 1e-3f, v);
+    v = fma(r, SCALE, v * 0.5f);  // r is about SCALE^-1 / 2 times v: stays bounded
   }
   SINK(g, bits(v));
 }

@@ -21,7 +21,7 @@ struct Memory {
     const Stat t = p.timedClocked([=, this](id<MTLComputeCommandEncoder> e) {
       [e setComputePipelineState:pipe];
       [e setBuffer:b offset:0 atIndex:0];
-      [e setBuffer:p.sink offset:0 atIndex:1];
+      p.bindSink(e);
       [e setBytes:&w length:sizeof w atIndex:2];
       Probe::go(e, simds, 32);
     });
@@ -37,10 +37,27 @@ struct Memory {
     p.once([=, this](id<MTLComputeCommandEncoder> e) {
       [e setComputePipelineState:pipe];
       [e setBuffer:o offset:0 atIndex:0];
-      [e setBuffer:p.sink offset:0 atIndex:1];
+      p.bindSink(e);
       [e setBytes:&w length:sizeof w atIndex:2];
       Probe::go(e, simds, 32);
     });
+  }
+
+  // GB/s of one pass over `window` bytes (private slices, 16 SIMD groups a core), timed alone: nothing warms it first.
+  double coldPass(bool write, size_t window) {
+    auto pipe = p.pipeline(@"stream", @{@"STREAM" : @"1", @"V" : @"uint4", @"SHARED" : @"0", @"WRITE" : @(int(write)).stringValue});
+    const unsigned simds = p.cores * 16;
+    Walk w{0, uint32_t(window / 16 / simds / 32 * 32), 0, 0};
+    w.steps = w.slice / 256;
+    id<MTLBuffer> b = p.buffer(p.big, window);
+    const double t = p.once([=, this](id<MTLComputeCommandEncoder> e) {
+      [e setComputePipelineState:pipe];
+      [e setBuffer:b offset:0 atIndex:0];
+      p.bindSink(e);
+      [e setBytes:&w length:sizeof w atIndex:2];
+      Probe::go(e, simds, 32);
+    });
+    return double(w.steps) * 256 * 16 * simds / t / 1e9;
   }
 
   void bandwidth() {
@@ -67,17 +84,15 @@ struct Memory {
       if (sr.med > 0) p.record("bandwidth", "shared read " + Probe::size(window), sr, "GB/s");
       if (pr.med > 0) p.record("bandwidth", "private read " + Probe::size(window), pr, "GB/s"), p.record("bandwidth", "private write " + Probe::size(window), pw, "GB/s");
     }
-    printf("\nOne cold pass (after reading 256 MB of another buffer), private slices, 16 SIMD groups a core:\n");
+    printf("\nOne cold pass, timed alone after reading 256 MB of another buffer (private slices, 16 SIMD groups a core):\n");
     for (size_t mb : {64, 256, 512}) {
       const size_t window = mb << 20;
       std::vector<double> r, wr;
       for (unsigned i = 0; i < p.reps; ++i) {
         evict();
-        r.push_back(stream("uint4", 16, false, false, window, 16, window).med);
-      }
-      for (unsigned i = 0; i < p.reps; ++i) {
+        r.push_back(coldPass(false, window));
         evict();
-        wr.push_back(stream("uint4", 16, false, true, window, 16, window).med);
+        wr.push_back(coldPass(true, window));
       }
       const Stat sr = statOf(r), sw = statOf(wr);
       printf("  %6s: read %s GB/s, write %s GB/s\n", Probe::size(window).c_str(), Probe::fmt(sr, 0, 6).c_str(), Probe::fmt(sw, 0, 6).c_str());
@@ -87,40 +102,44 @@ struct Memory {
 
   // ns a dependent load: `chains` SIMD groups (one lane each) walk a random cycle of `window` bytes, one load every `spacing` bytes.
   Stat latency(size_t window, unsigned chains, unsigned spacing, bool pageLocal) {
-    const uint32_t lines = uint32_t(window / spacing), words = spacing / 4;
-    std::vector<uint32_t> order(lines);
-    std::iota(order.begin(), order.end(), 0);
-    if (pageLocal) {
-      const uint32_t perPage = std::max<uint32_t>(1, 16384 / spacing);
-      for (uint32_t i = 0; i < lines; i += perPage) std::shuffle(order.begin() + i, order.begin() + std::min(lines, i + perPage), p.random);
-    } else std::shuffle(order.begin(), order.end(), p.random);
+    const uint32_t lines = uint32_t(window / spacing), words = spacing / 4, each = lines / chains;
     id<MTLBuffer> b = p.buffer(p.big, window);
     uint32_t *next = (uint32_t *)b.contents;
-    for (uint32_t i = 0; i < lines; ++i) next[size_t(order[i]) * words] = order[(i + 1) % lines] * words;
-    // Chains start evenly apart along the cycle, so that they walk different lines.
     id<MTLBuffer> at = [p.device newBufferWithLength:4 * 1024 options:MTLResourceStorageModeShared];
-    for (unsigned c = 0; c < chains; ++c) ((uint32_t *)at.contents)[c] = order[size_t(c) * lines / chains] * words;
+    // Each chain gets its own part of the window and its own random cycle through it: no chain touches another's lines.
+    // pageLocal: the pages of a part in order, the lines random within each 16 KB page.
+    for (unsigned c = 0; c < chains; ++c) {
+      std::vector<uint32_t> order(each);
+      std::iota(order.begin(), order.end(), c * each);
+      if (pageLocal) {
+        const uint32_t perPage = std::max<uint32_t>(1, 16384 / spacing);
+        for (uint32_t i = 0; i < each; i += perPage) std::shuffle(order.begin() + i, order.begin() + std::min(each, i + perPage), p.random);
+      } else std::shuffle(order.begin(), order.end(), p.random);
+      for (uint32_t i = 0; i < each; ++i) next[size_t(order[i]) * words] = order[(i + 1) % each] * words;
+      ((uint32_t *)at.contents)[c] = order[0] * words;
+    }
     auto pipe = p.pipeline(@"chase", @{@"CHASE" : @"1"});
     const unsigned groups = chains;
     auto of = [&](uint32_t n) -> Encode {
       return [=, this](id<MTLComputeCommandEncoder> e) {
         [e setComputePipelineState:pipe];
         [e setBuffer:b offset:0 atIndex:0];
-        [e setBuffer:p.sink offset:0 atIndex:1];
+        p.bindSink(e);
         [e setBytes:&n length:4 atIndex:2];
         [e setBuffer:at offset:0 atIndex:3];
         Probe::go(e, groups, 32);
       };
     };
     // A first pass over the whole cycle, so that small windows are warm; large ones stay as cold as their size makes them.
-    const uint32_t full = std::max<uint32_t>(1, lines / chains / 8);
+    const uint32_t full = std::max<uint32_t>(1, each / 8);
     if (full < (1u << 18)) p.once(of(full));
     return p.perUnit(of, p.steps(of, 4e-3)) / 8 * 1e9;
   }
 
   void latencies() {
-    printf("Latency of a dependent load, ns (and cycles at the measured clock). Each load's line was last touched one\n");
-    printf("whole cycle of the window ago. Random order over the window, or random only within each 16 KB page.\n");
+    printf("Latency of a dependent load, ns (and cycles at the measured clock). Each chain walks its own part of the window\n");
+    printf("(window / chains) in a random cycle, continuing from run to run, so a line comes back only after a whole cycle\n");
+    printf("of its part. 'in pages': the same lines, with pages in order and the lines random within each 16 KB page.\n");
     printf("%10s %18s %18s %18s %18s %18s\n", "window", "1 chain, 128 B", "1 a core, 128 B", "1 a core, 64 B", "1 a core, 256 B", "1 a core, in pages");
     for (size_t window = 4096; window <= (size_t(512) << 20); window *= 2) {
       printf("%10s", Probe::size(window).c_str());
@@ -150,7 +169,7 @@ struct Memory {
     const Stat t = p.timedClocked([=, this](id<MTLComputeCommandEncoder> e) {
       [e setComputePipelineState:pipe];
       [e setBuffer:b offset:0 atIndex:0];
-      [e setBuffer:p.sink offset:0 atIndex:1];
+      p.bindSink(e);
       [e setBytes:&w length:sizeof w atIndex:2];
       Probe::go(e, simds, 32);
     });
@@ -192,7 +211,7 @@ struct Memory {
       const Stat t = p.timedClocked([=, this](id<MTLComputeCommandEncoder> e) {
         [e setComputePipelineState:pipe];
         [e setBuffer:b offset:0 atIndex:0];
-        [e setBuffer:p.sink offset:0 atIndex:1];
+        p.bindSink(e);
         [e setBytes:&w length:sizeof w atIndex:2];
         [e setBuffer:table offset:0 atIndex:3];
         Probe::go(e, simds, 32);
@@ -204,9 +223,10 @@ struct Memory {
   }
 
   void gemv() {
-    printf("A quantized matrix-vector product, K = 4096, weights read once from a 64 MB matrix (block scales in half)\n");
-    printf("useful GB/s: weights and scales over time; us a column-row: time over columns x rows\n");
-    printf("%-34s %6s %10s %10s %14s %8s\n", "weights", "rows", "us", "GB/s", "ns a column-row", "GHz");
+    printf("A quantized matrix-vector product: a simple scalar kernel, K = 4096, a 64 MB matrix read once, block scales in\n");
+    printf("half, activations read from cache. 'shared rows': every row reads the same activations, so that rows add\n");
+    printf("arithmetic but not activation bytes. Outputs are checked against the CPU on 4 columns.\n");
+    printf("%-30s %6s %10s %10s %14s %8s %10s %10s\n", "weights", "rows", "us", "GB/s", "shared rows us", "GHz", "limit", "check");
     struct F { const char *name; unsigned bits, magic; };
     for (auto f : {F{"4-bit, shift, mask, convert", 4, 0}, F{"4-bit, magic half", 4, 1}, F{"8-bit, as_type<char4>", 8, 0}}) {
       const unsigned K = 4096, blocks = K / 32, bytesCol = blocks * (f.bits == 4 ? 16 : 32);
@@ -216,24 +236,60 @@ struct Memory {
       for (size_t i = 0; i < size_t(columns) * blocks; ++i) ((__fp16 *)scales.contents)[i] = __fp16(0.01f);
       id<MTLBuffer> x = [p.device newBufferWithLength:size_t(16) * K * 2 options:MTLResourceStorageModeShared];
       for (size_t i = 0; i < size_t(16) * K; ++i) ((__fp16 *)x.contents)[i] = __fp16(0.5f + (i % 7) * 0.01f);
-      id<MTLBuffer> out = [p.device newBufferWithLength:size_t(16) * columns * 4 options:MTLResourceStorageModePrivate];
+      id<MTLBuffer> out = [p.device newBufferWithLength:size_t(16) * columns * 4 options:MTLResourceStorageModeShared];
       for (unsigned rows : {1, 2, 4, 8, 16}) {
-        auto pipe = p.pipeline(@"gemv", @{@"GEMV" : @"1", @"ROWS" : @(rows).stringValue, @"BITS" : @(f.bits).stringValue, @"MAGIC" : @(f.magic).stringValue});
-        const unsigned simds = p.cores * 32;
-        const Stat t = p.timedClocked([=, this](id<MTLComputeCommandEncoder> e) {
-          [e setComputePipelineState:pipe];
-          [e setBuffer:w offset:0 atIndex:0];
-          [e setBuffer:p.sink offset:0 atIndex:1];
-          [e setBytes:&columns length:4 atIndex:2];
-          [e setBuffer:scales offset:0 atIndex:3];
-          [e setBuffer:x offset:0 atIndex:4];
-          [e setBuffer:out offset:0 atIndex:5];
-          Probe::go(e, simds / 4, 128);
-        });
+        Stat t[2];
+        unsigned limit = 0;
+        double ghz = 0, worst = 0;
+        for (unsigned shared : {0, 1}) {
+          auto pipe = p.pipeline(@"gemv", @{@"GEMV" : @"1", @"ROWS" : @(rows).stringValue, @"BITS" : @(f.bits).stringValue, @"MAGIC" : @(f.magic).stringValue,
+                                            @"SHARED_ACTS" : @(shared).stringValue});
+          limit = unsigned(pipe.maxTotalThreadsPerThreadgroup);
+          const unsigned simds = p.cores * 32;
+          t[shared] = p.timedClocked([=, this](id<MTLComputeCommandEncoder> e) {
+            [e setComputePipelineState:pipe];
+            [e setBuffer:w offset:0 atIndex:0];
+            p.bindSink(e);
+            [e setBytes:&columns length:4 atIndex:2];
+            [e setBuffer:scales offset:0 atIndex:3];
+            [e setBuffer:x offset:0 atIndex:4];
+            [e setBuffer:out offset:0 atIndex:5];
+            Probe::go(e, simds / 4, 128);
+          });
+          if (!shared) ghz = p.ghz;
+          // The CPU's product on 4 columns, decoded the same way; the error relative to the sum of |terms|.
+          for (unsigned n = 0; n < 4; ++n)
+            for (unsigned r = 0; r < rows; ++r) {
+              double sum = 0, mag = 0;
+              const __fp16 *xa = (const __fp16 *)x.contents + (shared ? 0 : r) * K;
+              for (unsigned b = 0; b < blocks; ++b) {
+                const double scale = double(((const __fp16 *)scales.contents)[size_t(n) * blocks + b]);
+                const uint32_t *words = (const uint32_t *)w.contents + (size_t(n) * bytesCol + b * (bytesCol / blocks)) / 4;
+                for (unsigned k = 0; k < 32; ++k) {
+                  double q;
+                  if (f.bits == 8) q = double(int8_t(words[k / 4] >> (8 * (k % 4))));
+                  else {
+                    const uint32_t word = words[k / 8];
+                    const unsigned j = k % 8, nib = f.magic ? (j % 2 ? j / 2 + 4 : j / 2) : j;
+                    q = double((word >> (4 * nib)) & 15) - 8;
+                  }
+                  const double term = q * double(xa[b * 32 + k]) * scale;
+                  sum += term, mag += std::fabs(term);
+                }
+              }
+              const double got = ((const float *)out.contents)[size_t(r) * columns + n];
+              worst = std::max(worst, std::fabs(got - sum) / std::max(mag, 1e-9));
+            }
+        }
         const double bytes = double(columns) * (bytesCol + blocks * 2);
-        const Stat gb = inverse(bytes / 1e9, t);
-        printf("%-34s %6u %s %s %14.3f %8.3f\n", f.name, rows, Probe::fmt(t * 1e6, 0, 10).c_str(), Probe::fmt(gb, 0, 10).c_str(), t.med * 1e9 / (double(columns) * rows), p.ghz);
+        const Stat gb = inverse(bytes / 1e9, t[0]);
+        char check[32];
+        snprintf(check, sizeof check, "%s", worst < 1e-2 ? "ok" : "MISMATCH");
+        printf("%-30s %6u %s %s %s %8.3f %10u %10s\n", f.name, rows, Probe::fmt(t[0] * 1e6, 0, 10).c_str(), Probe::fmt(gb, 0, 10).c_str(),
+               Probe::fmt(t[1] * 1e6, 0, 14).c_str(), ghz, limit, check);
+        if (worst >= 1e-2) printf("       (largest error %.2g of the sum of |terms|)\n", worst);
         p.record("gemv", std::string(f.name) + ", rows " + std::to_string(rows), gb, "GB/s");
+        p.record("gemv", std::string(f.name) + ", rows " + std::to_string(rows) + ", shared rows", t[1] * 1e6, "us");
       }
     }
   }
