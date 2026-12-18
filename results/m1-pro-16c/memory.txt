@@ -1,0 +1,43 @@
+clock: 1.296 GHz, the system's top state, which the rate of matrix products agrees with; fp32 multiply-adds: 2.57 T a second in matrix products, 2.23 T in scalar code, 2.65 T is 128 a core and cycle
+
+Bandwidth against the size of the window that every core walks (16 bytes a lane, 16 SIMD groups a core)
+  window   read, GB/s   bytes/core/cycle  write, GB/s
+    2 KB         1724               83.1         1320
+    4 KB         1521               73.3         1320
+    8 KB         1787               86.2         1319
+   16 KB         1316               63.5         1255
+   32 KB          869               41.9          690
+   64 KB          754               36.4          667
+  128 KB          717               34.6          667
+  256 KB          688               33.2          660
+  512 KB          671               32.4          659
+    1 MB          647               31.2          659
+    2 MB          599               28.9          655
+    4 MB          521               25.1          259
+    8 MB          421               20.3          248
+   16 MB          369               17.8          229
+   32 MB          313               15.1          223
+   64 MB          182                8.8          222
+  128 MB          174                8.4          220
+  256 MB          172                8.3          215
+
+Latency of a dependent load against the window (one lane a core, random order, a line of 128 bytes each)
+  window         ns  core cycles
+    2 KB         37           48
+    4 KB         37           48
+    8 KB         37           48
+   16 KB         37           48
+   32 KB         76           99
+   64 KB         76           99
+  128 KB         76           99
+  256 KB         76           99
+  512 KB         76           99
+    1 MB         75           97
+    2 MB        182          236
+    4 MB        182          236
+    8 MB        182          236
+   16 MB        186          241
+   32 MB        268          348
+   64 MB        328          425
+  128 MB        340          441
+  256 MB        326          422

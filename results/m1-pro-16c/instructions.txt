@@ -1,0 +1,49 @@
+clock: 1.296 GHz, the system's top state, which the rate of matrix products agrees with; fp32 multiply-adds: 2.54 T a second in matrix products, 2.20 T in scalar code, 2.65 T is 128 a core and cycle
+
+8 x 8 x 8 products, D = A B + C: core cycles each (4 is 128 FMAs a cycle), by SIMD groups a core
+A, B, C              chains         1         4         8        16 latency, cyc
+half, float, float        1      25.8       6.7       6.3       4.6         25.8
+half, float, float        2      22.0       5.5       5.8       4.6
+half, float, float        4      19.1       4.8       6.6       4.5
+half, float, float        8      17.3       4.3       5.5       4.4
+half, float, float       16      16.7       4.2       5.3       4.3
+half, half, float         1      25.5       6.5       6.2       4.6         25.5
+half, half, float         2      21.5       5.4       5.8       4.7
+half, half, float         4      19.1       4.8       7.2       5.4
+half, half, float         8      17.7       4.4       5.7       4.5
+half, half, float        16      17.1       4.3       5.3       4.3
+float, float, float        1      25.3       6.5       5.7       4.6         25.3
+float, float, float        2      22.1       5.6       6.1       4.6
+float, float, float        4      19.7       4.9       5.7       4.5
+float, float, float        8      17.2       4.3       5.6       4.4
+float, float, float       16      16.7       4.2       5.5       4.3
+half, half, half          1      25.3       6.3       5.6       4.5         25.3
+half, half, half          2      20.6       5.2       6.0       4.4
+half, half, half          4      18.2       4.6       6.8       4.3
+half, half, half          8      17.3       4.3       5.7       4.2
+half, half, half         16      16.6       4.2       5.4       4.2
+
+Scalar operations: core cycles a SIMD group instruction (0.25 is the peak), chains x SIMD groups a core
+operation            1 x 1     1 x 8     4 x 8    4 x 48 latency, cyc
+x x + y fp32          4.25      0.62      0.41      0.33          4.2
+x x + y fp16          4.19      0.60      0.38      0.32          4.2
+add fp32              4.25      0.61      0.42      0.33          4.3
+add fp16              4.19      0.60      0.38      0.31          4.2
+add u32               4.25      0.62      0.41      0.34          4.2
+multiply u32          5.19      1.28      1.27      1.05          5.2
+shift, xor u32        5.19      1.30      1.33      1.05          5.2
+var. shift u32        9.06      1.71      1.36      1.09          9.1
+add u64               6.44      1.60      1.71      1.18          6.4
+multiply u64         10.44      5.05      5.15      4.08         10.4
+x + 2048 y u64       12.69      4.29      4.10      3.57         12.7
+
+Threadgroup memory, 16 bytes a lane, contiguous; and barriers (threadgroups of 128)
+  read  1 threadgroups a core:   46.9 bytes a core and cycle,    971 GB/s in all
+  read  4 threadgroups a core:  104.2 bytes a core and cycle,   2161 GB/s in all
+  read  8 threadgroups a core:  110.7 bytes a core and cycle,   2295 GB/s in all
+  write 1 threadgroups a core:   78.4 bytes a core and cycle,   1625 GB/s in all
+  write 4 threadgroups a core:  109.7 bytes a core and cycle,   2275 GB/s in all
+  write 8 threadgroups a core:  119.5 bytes a core and cycle,   2478 GB/s in all
+  a threadgroup barrier after   0 dependent FMAs adds, core cycles a threadgroup and step, with 1, 2, 4 threadgroups a core:   66.0   33.0   16.5
+  a threadgroup barrier after   8 dependent FMAs adds, core cycles a threadgroup and step, with 1, 2, 4 threadgroups a core:   31.0   13.5   10.2
+  a threadgroup barrier after  32 dependent FMAs adds, core cycles a threadgroup and step, with 1, 2, 4 threadgroups a core:   31.1   14.5   13.9

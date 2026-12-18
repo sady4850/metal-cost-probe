@@ -1,0 +1,37 @@
+clock: 1.296 GHz, the system's top state, which the rate of matrix products agrees with; fp32 multiply-adds: 2.58 T a second in matrix products, 2.29 T in scalar code, 2.65 T is 128 a core and cycle
+
+Launching: an empty kernel, core nanoseconds a threadgroup, and a dispatch's own cost
+    32 threads:   17.0 ns a threadgroup on its core,  17.0 ns a SIMD group; a serial dispatch of one threadgroup a core: 2.09 us
+    64 threads:   17.1 ns a threadgroup on its core,   8.5 ns a SIMD group; a serial dispatch of one threadgroup a core: 2.16 us
+   128 threads:   17.0 ns a threadgroup on its core,   4.2 ns a SIMD group; a serial dispatch of one threadgroup a core: 2.19 us
+   256 threads:   27.0 ns a threadgroup on its core,   3.4 ns a SIMD group; a serial dispatch of one threadgroup a core: 2.21 us
+   512 threads:   51.7 ns a threadgroup on its core,   3.2 ns a SIMD group; a serial dispatch of one threadgroup a core: 2.22 us
+  1024 threads:  101.3 ns a threadgroup on its core,   3.2 ns a SIMD group; a serial dispatch of one threadgroup a core: 2.27 us
+
+Tails: 24 dispatches of a kernel of which a core runs 4 threadgroups at once; the share of the full rate
+a core's share threadgroups   one by one  overlapping
+          1.00           16         0.90         1.00
+          2.00           32         0.96         1.00
+          3.00           48         0.98         0.99
+          4.00           64         0.99         0.99
+          4.06           65         0.80         0.98
+          5.00           80         0.98         1.00
+          6.00           96         0.99         1.00
+          7.00          112         0.99         1.00
+          8.00          128         0.99         1.00
+          9.00          144         0.99         1.00
+         12.00          192         0.99         1.00
+         16.00          256         1.00         1.00
+         17.00          272         1.00         1.00
+         32.00          512         1.00         1.00
+         64.00         1024         1.00         1.00
+
+Two passes at once (a concurrent encoder): threadgroups of 128 resident a core, the most at one time while both run
+  live floats, A and B    A alone    B alone          A          B   together
+              80,   80       4.00       4.00       0.00       3.06       4.00
+              80,   48       4.00       6.50       0.00       4.75       5.00
+             104,  104       3.00       3.00       0.00       2.31       3.00
+             104,   48       3.00       6.56       3.00       4.06       5.00
+
+A pass bound by memory beside one bound by arithmetic: milliseconds
+  memory alone 6.27, arithmetic alone 3.14, one after the other 9.44, at once 8.46 (0.90 of the sum; 0.67 would be the longer alone)
