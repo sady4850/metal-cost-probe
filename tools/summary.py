@@ -42,7 +42,7 @@ def main():
     out = os.path.join(root, "summary.csv")
     flagged = []
     with open(out, "w", newline="") as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")
         w.writerow(["test", "case", "median of runs", "unit", "lowest run", "highest run", "runs", "flags"] + dirs)
         for key in order:
             c = cases[key]
